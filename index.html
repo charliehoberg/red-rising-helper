@@ -161,7 +161,7 @@ select{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radi
         <div class="hero"><div class="big num gold" id="total">0</div><div style="text-align:right"><p>Projected final score</p><p id="scoreNote"></p></div></div>
         <div class="parts" id="parts"></div>
       </div>
-      <div class="panel move"><h2>Your move</h2><div id="move"></div><p class="note" style="margin:14px 0 6px">Location bonus value for you</p><div class="scrollx" id="locChips"></div></div>
+      <div class="panel move"><h2>Your move</h2><div id="move"></div><div id="locWrap"><p class="note" style="margin:14px 0 6px">What each location's bonus adds to your score (Luna includes the Sovereign and your house ability)</p><div class="scrollx" id="locChips"></div></div></div>
       <div class="panel"><h2>Max your hand</h2><div id="maxi"></div><div id="huntWrap"><h3 style="font-size:16px;color:var(--gold);margin:18px 0 8px">Cards to hunt for</h3><div class="scrollx" id="huntColors"></div><div id="hunt"></div><p class="note" id="huntNote"></p></div></div>
       <div class="panel">
         <h2>Your hand <small id="handSize"></small></h2>
@@ -517,6 +517,7 @@ function renderHand(){
   $('banRows').innerHTML=S.banished.length?S.banished.map((id,i)=>`<div class="row">${dot(C[id].color)}<div class="main"><div class="nm">${esc(C[id].name)}</div><div class="sub">${C[id].color}, ${C[id].core} core</div></div><button class="x" data-unban="${i}" aria-label="Remove ${esc(C[id].name)} from banished">&times;</button></div>`).join(''):`<div class="empty">Nothing banished yet.</div>`;
   // location values
   const L=Object.entries(loc).sort((a,b)=>b[1]-a[1]);
+  $('locWrap').hidden=!S.hand.length;
   $('locChips').innerHTML=L.map(([k,v],i)=>`<span class="chip"${i===0?' aria-pressed="true"':''}>${k} <b class="num" style="color:var(--gold)">+${v}</b></span>`).join('');
   const nm=id=>esc(C[id].name),D=id=>dot(C[id].color);
   const sign=v=>`${v>=0?'+':''}${v}`;
