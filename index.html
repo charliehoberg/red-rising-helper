@@ -161,8 +161,7 @@ select{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radi
         <div class="hero"><div class="big num gold" id="total">0</div><div style="text-align:right"><p>Projected final score</p><p id="scoreNote"></p></div></div>
         <div class="parts" id="parts"></div>
       </div>
-      <div class="panel move"><h2>Your move</h2><div id="move"></div></div>
-      <div class="panel"><h2>Board picks</h2><div id="recs"></div><p class="note" style="margin:12px 0 6px">Location bonus value for you</p><div class="scrollx" id="locChips"></div></div>
+      <div class="panel move"><h2>Your move</h2><div id="move"></div><p class="note" style="margin:14px 0 6px">Location bonus value for you</p><div class="scrollx" id="locChips"></div></div>
       <div class="panel"><h2>Max your hand</h2><div id="maxi"></div><div id="huntWrap"><h3 style="font-size:16px;color:var(--gold);margin:18px 0 8px">Cards to hunt for</h3><div class="scrollx" id="huntColors"></div><div id="hunt"></div><p class="note" id="huntNote"></p></div></div>
       <div class="panel">
         <h2>Your hand <small id="handSize"></small></h2>
@@ -542,14 +541,9 @@ function renderHand(){
     if(endSoon)mv+=`<p><b>Heads up:</b> the game could end within a round. Bank sure points over long-shot combos.</p>`;
   }
   $('move').innerHTML=mv;
-  // recs
-  const R=[];
-  const grabs=S.board.map(b=>({...b,val:(fit[b.id]??-99)+(b.loc in loc?loc[b.loc]:0)})).filter(b=>fit[b.id]>0).sort((x,y)=>y.val-x.val).slice(0,3);
-  if(S.board.length)R.push(['GRAB',grabs.length?grabs.map(b=>`<div>${D(b.id)} ${nm(b.id)} <span>from ${esc(b.loc)},</span> <b class="pos">${sign(b.val)}</b></div>`).join(''):`<span>Nothing on the board helps you. Scout.</span>`]);
-  const neg=h.filter(id=>r.per[id]<0);if(neg.length)R.push(['FIX',neg.map(id=>`<div>${nm(id)} <b class="neg">${r.per[id]}</b> <span>${esc(C[id].bon.filter(b=>b.trim().startsWith('-')).join(' '))}</span></div>`).join('')]);
-  $('recs').innerHTML=R.length?R.map(([k,v])=>`<div class="rec"><b>${k}</b><div class="v">${v}</div></div>`).join(''):`<p class="mute" style="margin:0;font-size:14px">${n?'Add the cards you see on the board below to get exact grabs.':'Add your hand first.'}</p>`;
   // max your hand
   const M=[];const hh=h.filter(x=>x!==r.ceresBanish);
+  h.filter(id=>r.per[id]<0).forEach(id=>M.push(`<div class="mx"><span class="k" style="color:var(--redt)">FIX</span>${nm(id)} <b class="neg">${r.per[id]}</b> <span>${esc(C[id].bon.filter(b=>b.trim().startsWith('-')).join(' '))}</span></div>`));
   const wild=[...Object.keys(r.asg.g),...Object.keys(r.asg.o)];
   hh.filter(id=>C[id].color==='Gray'||C[id].color==='Orange').forEach(id=>{
     if(!wild.includes(id)){M.push(`<div class="mx"><span class="k">${C[id].color==='Gray'?'GRAY':'ORANGE'}</span>${nm(id)}: no ${C[id].color==='Gray'?'color':'name'} adds points yet. ${C[id].color==='Gray'?'Pick any color at the end.':'Name it whatever helps at the end.'}</div>`);return}
@@ -567,10 +561,12 @@ function renderHand(){
   if(r.ceresBanish)M.push(`<div class="mx"><span class="k">CERES</span>Banish ${nm(r.ceresBanish)} at the end. That's your least valuable card.</div>`);
   $('maxi').innerHTML=M.length?M.join(''):`<div class="empty">${n?'No combos yet. Your Themes and Targets show what would start one.':'Add cards to see how to max them.'}</div>`;
   // hunt
-  $('hunt').innerHTML=!n?`<div class="empty">Add cards to your hand to see what to look for.</div>`:pos.length?pos.slice(0,10).map(id=>`<div class="row">${D(id)}<div class="main"><div class="nm">${nm(id)}${onB[id]?`<span class="badge">${esc(onB[id].toUpperCase())}</span>`:''}</div><div class="sub">${esc(why1(id))}${h.some(k=>(REFS[k]||[]).includes(id))?`. <span class="pos">Named by ${h.filter(k=>(REFS[k]||[]).includes(id)).map(nm).join(', ')}</span>`:''}</div></div><div class="pts num pos">${sign(fit[id])}</div></div>`).join(''):`<div class="empty">No card would add points right now. Your hand is in good shape.</div>`;
+  const tot=id=>fit[id]+(onB[id] in loc?loc[onB[id]]:0);
+  const huntList=[...pos.filter(id=>onB[id]).sort((a,b)=>tot(b)-tot(a)),...pos.filter(id=>!onB[id]).slice(0,10)];
+  $('hunt').innerHTML=!n?`<div class="empty">Add cards to your hand to see what to look for.</div>`:huntList.length?huntList.map(id=>`<div class="row">${D(id)}<div class="main"><div class="nm">${nm(id)}${onB[id]?`<span class="badge">${esc(onB[id].toUpperCase())}</span>`:''}</div><div class="sub">${esc(why1(id))}${h.some(k=>(REFS[k]||[]).includes(id))?`. <span class="pos">Named by ${h.filter(k=>(REFS[k]||[]).includes(id)).map(nm).join(', ')}</span>`:''}</div></div><div class="pts num pos">${sign(onB[id]?tot(id):fit[id])}${onB[id] in loc?`<small>card + ${esc(onB[id])}</small>`:''}</div></div>`).join(''):`<div class="empty">No card would add points right now. Your hand is in good shape.</div>`;
   $('huntWrap').hidden=!n;
   $('huntColors').innerHTML=want.filter(w=>w.v>=10).slice(0,6).map(w=>`<span class="chip">${dot(w.c)}Any ${w.c} +${w.v}</span>`).join('');
-  $('huntNote').textContent=mode==='add'?`Points each card adds to your final score. You're at ${n} of ${target}, so cards add on top.`:weak?`Net change if you take the card and deploy ${C[weak].name}, your weakest. Only cards that gain you points are shown.`:'';
+  $('huntNote').textContent=(S.board.length?'Cards marked on the board are listed first, with the location bonus included. ':'')+(mode==='add'?`Points each card adds to your final score. You're at ${n} of ${target}, so cards add on top.`:weak?`Net change if you take the card and deploy ${C[weak].name}, your weakest. Only cards that gain you points are shown.`:'');
   // checks
   const has=(...ids)=>ids.some(i=>h.includes(i));const T=S.table.track&&opps().length;const c=[];
   const tg=(k,l)=>`<label class="tog"><span>${l}</span><input type="checkbox" class="sw" data-flag="${k}"${S.x.f[k]?' checked':''}></label>`;
