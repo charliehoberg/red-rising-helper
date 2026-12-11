@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0808">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Red Rising">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>Red Rising hand helper</title>
+<meta name="claude:search" content="A dark, phone-first game-night companion for the Red Rising card game. One tab lists all 112 character cards with search and caste color filters, another scores your hand live and suggests what to deploy, which location to take from and which board cards to grab, and a third tracks Helium, fleet, Influence and the Sovereign for all six houses.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a Society command slate - cold, gilded, a little dangerous.
+   IDEA: the Golds' datapad: obsidian glass, Mars-red ember glow, gold sigil numerals.
+   PICTURE: the live tool itself - glass panels, gold score, caste-colored chips.
+   COLOUR+TYPE: obsidian #0b0808, Mars red #c4271d, Gold #e2b84a; Cinzel for titles/numbers, Rajdhani for UI labels, Inter for text.
+   LAYOUT: iOS first - large title, glass header, bottom tab bar with safe areas, one column; two columns past 900px. */
+:root{color-scheme:dark;--bg:#0b0808;--glass:rgba(32,24,24,.72);--panel:#171112;--panel2:#211919;--ink:#f1e9e4;--mute:#a3948f;--line:rgba(226,184,74,.16);--red:#c4271d;--redt:#ff7b70;--gold:#e2b84a;--good:#74d99f;--bad:#ff8a80;--sa-t:env(safe-area-inset-top);--sa-b:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg)}
+body{margin:0;background:radial-gradient(120% 60% at 50% -10%,rgba(196,39,29,.28),transparent 60%),radial-gradient(80% 40% at 100% 0,rgba(226,184,74,.08),transparent 60%),var(--bg);background-attachment:fixed;color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;margin:0;line-height:1.1;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.num{font-family:Cinzel,Georgia,serif;font-variant-numeric:tabular-nums}
+.gold{background:linear-gradient(180deg,#fff0bf,#e2b84a 45%,#9a6f12);-webkit-background-clip:text;background-clip:text;color:transparent}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:10;padding:calc(var(--sa-t) + 10px) 16px 10px;background:rgba(11,8,8,.78);backdrop-filter:saturate(160%) blur(18px);-webkit-backdrop-filter:saturate(160%) blur(18px);border-bottom:1px solid var(--line)}
+.tr{display:flex;align-items:center;gap:12px;max-width:1240px;margin:0 auto}
+.sig{width:34px;height:34px;flex:none}
+.top h1{font-size:22px;font-weight:900;letter-spacing:.03em;flex:1}
+.hpill{display:flex;align-items:center;gap:8px;min-height:36px;padding:3px 12px 3px 4px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);font:600 15px Rajdhani,sans-serif}
+.hb{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;flex:none;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--hc) 70%,#fff),var(--hc) 60%,color-mix(in srgb,var(--hc) 60%,#000));color:#160f0f;font:900 12px Cinzel,serif;box-shadow:0 0 0 1px rgba(255,255,255,.15),0 0 14px color-mix(in srgb,var(--hc) 45%,transparent)}
+main{max-width:1240px;margin:0 auto;padding:14px 16px calc(var(--sa-b) + 96px)}
+.view[hidden]{display:none}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;justify-content:center;gap:4px;padding:6px 10px calc(var(--sa-b) + 6px);background:rgba(11,8,8,.82);backdrop-filter:saturate(160%) blur(18px);-webkit-backdrop-filter:saturate(160%) blur(18px);border-top:1px solid var(--line)}
+.tb{flex:1;max-width:160px;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;border:0;background:none;color:var(--mute);font:600 12px Rajdhani,sans-serif;letter-spacing:.04em;position:relative}
+.tb svg{width:26px;height:26px}
+.tb[aria-selected=true]{color:var(--gold)}
+.tb[aria-selected=true] svg{filter:drop-shadow(0 0 8px rgba(226,184,74,.6))}
+.tb b{position:absolute;top:0;left:calc(50% + 8px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font:700 11px/18px Inter,sans-serif}
+.panel{background:linear-gradient(180deg,rgba(255,255,255,.035),transparent 40%),var(--glass);border:1px solid var(--line);border-radius:18px;padding:16px;backdrop-filter:blur(8px)}
+.panel h2{font-size:19px;margin-bottom:12px;color:var(--gold)}
+.panel h2 small{font:500 13px Inter,sans-serif;color:var(--mute);margin-left:6px}
+.stack{display:flex;flex-direction:column;gap:14px}
+.grid2{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.search{width:100%;min-height:44px;padding:10px 14px 10px 40px;border:1px solid var(--line);border-radius:12px;background:var(--panel2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%23a3948f' stroke-width='2'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='m13 13 4 4'/%3E%3C/svg%3E") 13px 50%/18px no-repeat;font-size:16px}
+.search::placeholder{color:var(--mute)}
+select{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);font-size:16px}
+.scrollx{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0 6px;margin:0 -16px;padding-inline:16px}
+.scrollx::-webkit-scrollbar{display:none}
+.chip{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:4px 13px;border:1px solid var(--line);border-radius:99px;background:var(--panel2);font:600 15px Rajdhani,sans-serif;white-space:nowrap}
+.chip[aria-pressed=true]{border-color:var(--gold);background:rgba(226,184,74,.16);color:#fff}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.22),0 0 8px color-mix(in srgb,var(--c) 50%,transparent);background:var(--c)}
+.mute{color:var(--mute)}
+.pos{color:var(--good)}.neg{color:var(--bad)}
+.empty{padding:22px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:14px;font-size:15px}
+.btn{min-height:40px;padding:6px 14px;border-radius:10px;border:1px solid rgba(226,184,74,.4);background:rgba(226,184,74,.08);color:var(--gold);font:700 15px Rajdhani,sans-serif;letter-spacing:.03em}
+.btn.on{background:linear-gradient(180deg,#f0cd6a,#b98a12);color:#1a1208;border-color:transparent}
+.btn.red{border-color:rgba(196,39,29,.6);background:rgba(196,39,29,.14);color:var(--redt)}
+.x{width:40px;height:40px;flex:none;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--mute);font-size:22px;line-height:1}
+.seg{display:flex;gap:4px;padding:3px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.seg button{flex:1;min-height:36px;padding:4px 10px;border:0;border-radius:9px;background:none;color:var(--mute);font:600 14px Rajdhani,sans-serif;white-space:nowrap}
+.seg button[aria-pressed=true]{background:#3a2a26;color:#fff;box-shadow:0 1px 0 rgba(255,255,255,.08) inset}
+.note{font-size:12px;color:var(--mute);margin:10px 0 0}
+</style>
+<header class="top">
+  <div class="tr">
+    <svg class="sig" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0bf"/><stop offset=".5" stop-color="#e2b84a"/><stop offset="1" stop-color="#8a610e"/></linearGradient></defs><path d="M20 3 37 35H3Z" fill="none" stroke="url(#gg)" stroke-width="2.2"/><path d="M20 11 31 32H9Z" fill="rgba(196,39,29,.55)"/><circle cx="20" cy="24" r="3.2" fill="url(#gg)"/></svg>
+    <h1 class="gold">Red Rising</h1>
+    <button class="hpill" id="housePill" aria-label="Change your house"></button>
+  </div>
+</header>
+
+<main>
+<style>
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
+.card{position:relative;overflow:hidden;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 14%,transparent),transparent 45%),var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:7px}
+.card.inhand{border-color:rgba(226,184,74,.7);box-shadow:0 0 0 1px rgba(226,184,74,.35),0 0 24px rgba(226,184,74,.12)}
+.ch{display:flex;align-items:flex-start;gap:10px}
+.ch h3{font-size:18px}
+.caste{display:flex;align-items:center;gap:6px;font:600 14px Rajdhani,sans-serif;color:var(--mute);margin-top:3px}
+.vp{font-size:30px;line-height:.9;text-align:right;margin-left:auto}
+.vp small{display:block;font:600 11px Rajdhani,sans-serif;color:var(--mute);-webkit-text-fill-color:var(--mute)}
+.ab{font-size:14.5px;margin:0;line-height:1.45}
+.ab b{font:700 12px Rajdhani,sans-serif;letter-spacing:.05em;color:var(--gold);margin-right:6px}
+.bon{margin:0;padding:8px 10px;list-style:none;font-size:14px;border-radius:10px;background:rgba(0,0,0,.25);display:flex;flex-direction:column;gap:3px}
+.fit{font:700 14px Rajdhani,sans-serif}
+.acts{display:flex;gap:8px;margin-top:4px}
+.count{font:600 13px Rajdhani,sans-serif;color:var(--mute);margin:6px 0 10px;letter-spacing:.03em}
+.cbar{display:flex;gap:8px;margin-bottom:10px}
+.cbar select{flex:none;width:auto}
+</style>
+<section class="view" id="v-cards">
+  <div class="cbar">
+    <input class="search" id="q" type="search" placeholder="Search name or text: steal, Sovereign, Blue" aria-label="Search cards">
+    <select id="sort" aria-label="Sort cards"><option value="name">A-Z</option><option value="vp">Value</option><option value="color">Color</option><option value="fit">Best for me</option></select>
+  </div>
+  <div class="scrollx" id="colorChips"></div>
+  <p class="count" id="cardCount"></p>
+  <div class="cards" id="cardList"></div>
+</section>
+
+<style>
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.big{font-size:clamp(64px,19vw,96px);line-height:.85;font-weight:900}
+.hero p{margin:0;font:600 14px Rajdhani,sans-serif;color:var(--mute);letter-spacing:.03em}
+.parts{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.part{font:600 13px Rajdhani,sans-serif;padding:5px 10px;border-radius:9px;background:rgba(0,0,0,.3);border:1px solid var(--line);color:var(--mute)}
+.part b{font-family:Cinzel,serif;color:var(--ink);margin-left:4px}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.row:last-child{border-bottom:0}
+.row .main{flex:1}
+.row .nm{font-weight:600;font-size:15.5px}
+.row .sub{font-size:13px;color:var(--mute);line-height:1.35}
+.row .pts{text-align:right;font-size:20px;min-width:3ch}
+.row .pts small{display:block;font:600 10.5px Rajdhani,sans-serif;color:var(--mute)}
+.lp{display:inline-flex;align-items:center;min-height:30px;padding:2px 10px;border-radius:99px;border:1px solid var(--line);background:var(--panel2);font:600 13px Rajdhani,sans-serif;color:var(--gold)}
+.sugg{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-top:8px}
+.addbox{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.rec{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:10px;align-items:start;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06)}.rec:last-child{border-bottom:0}.rec>b{font:700 13px Rajdhani,sans-serif;letter-spacing:.06em;color:var(--gold);padding-top:3px}.rec .v{font-size:15.5px}.rec .v span{color:var(--mute);font-size:13.5px}.rec .v .dot{display:inline-block;vertical-align:-1px;margin-right:4px}
+.plan{margin:0;padding-left:24px;display:flex;flex-direction:column;gap:12px;font-size:15px}
+.plan li::marker{font:900 16px Cinzel,serif;color:var(--gold)}
+.plan b{color:var(--redt)}
+.loc{display:grid;grid-template-columns:5.8em minmax(0,1fr) 3em;gap:10px;align-items:center;margin:8px 0}
+.loc>b{font:700 16px Rajdhani,sans-serif}
+.meter{height:8px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.meter i{display:block;height:100%;background:linear-gradient(90deg,#9a6f12,#e2b84a,#fff0bf);box-shadow:0 0 10px rgba(226,184,74,.5)}
+.loc small{font-size:12px;color:var(--mute)}
+.warn{margin:0;padding-left:18px;font-size:14.5px;display:flex;flex-direction:column;gap:8px}
+.warn b{color:var(--gold)}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;font-size:15px;border-bottom:1px solid rgba(255,255,255,.06)}
+.sw{appearance:none;-webkit-appearance:none;width:51px;height:31px;border-radius:99px;background:#3a302f;position:relative;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.4);transition:transform .2s}
+.sw:checked{background:var(--red)}.sw:checked::after{transform:translateX(20px)}
+.fld{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px;border-bottom:1px solid rgba(255,255,255,.06);font-size:15px}
+.fld input{width:5.5em;min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-size:16px;text-align:right}
+.badge{font:700 11px Rajdhani,sans-serif;letter-spacing:.05em;padding:2px 7px;border-radius:6px;background:rgba(196,39,29,.25);color:var(--redt);margin-left:6px}
+</style>
+<section class="view" id="v-hand" hidden>
+  <div class="grid2">
+    <div class="stack">
+      <div class="panel">
+        <div class="hero"><div class="big num gold" id="total">0</div><div style="text-align:right"><p>Projected final score</p><p id="scoreNote"></p></div></div>
+        <div class="parts" id="parts"></div>
+      </div>
+      <div class="panel"><h2>Recs</h2><div id="recs"></div><p class="note" style="margin:12px 0 6px">Location bonus value for you</p><div class="scrollx" id="locChips"></div></div>
+      <div class="panel">
+        <h2>Your hand <small id="handSize"></small></h2>
+        <div id="handRows"></div>
+        <div class="addbox"><input class="search" id="addQ" type="search" placeholder="Add to hand" aria-label="Add a card to your hand"><div class="sugg" id="addSugg"></div></div>
+      </div>
+      <div class="panel">
+        <h2>On the board <small>visible cards</small></h2>
+        <div id="boardRows"></div>
+        <div class="addbox">
+          <div class="seg" id="bLoc" aria-label="Location for new board cards"></div>
+          <input class="search" id="boardQ" type="search" placeholder="Add a card you see on the board" aria-label="Add a board card">
+          <div class="sugg" id="boardSugg"></div>
+        </div>
+        <p class="note">Tap a location tag to move a card. Take moves it into your hand. Use x when someone else picks it up or it gets buried.</p>
+      </div>
+    </div>
+    <div class="stack">
+            <div class="panel"><h2>Cards to hunt for</h2><div class="scrollx" id="huntColors"></div><div id="hunt"></div><p class="note">Net change to your score if you take the card and deploy your weakest one. Board-count Grays count your On the board list, or assume 2 matches while it's empty.</p></div>
+            <details class="panel" id="checksWrap"><summary style="font:700 17px Cinzel,serif;color:var(--gold);min-height:32px;cursor:pointer">Scoring inputs <small style="font:500 13px Inter,sans-serif;color:var(--mute)">only what your hand needs</small></summary><div id="checks" style="margin-top:8px"></div></details>
+    </div>
+  </div>
+</section>
+
+<style>
+.houses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.hbtn{display:flex;align-items:center;gap:6px;min-height:48px;padding:6px 8px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);font:700 15px Rajdhani,sans-serif;overflow:hidden}
+.hbtn[aria-pressed=true]{border-color:var(--gold);background:rgba(226,184,74,.14);box-shadow:0 0 18px rgba(226,184,74,.15)}
+.trig{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tcell{padding:10px 8px;border-radius:14px;background:rgba(0,0,0,.3);border:1px solid var(--line);text-align:center}
+.tcell.hit{border-color:var(--red);background:rgba(196,39,29,.2);box-shadow:0 0 16px rgba(196,39,29,.25)}
+.tcell b{display:block;font:700 15px Rajdhani,sans-serif}
+.tcell span{font-size:12px;color:var(--mute)}
+.banner{margin-top:12px;padding:12px 14px;border-radius:14px;font-weight:600;font-size:15px;background:rgba(0,0,0,.3);border:1px solid var(--line)}
+.banner.end{background:linear-gradient(90deg,rgba(196,39,29,.45),rgba(196,39,29,.15));border-color:var(--red)}
+.pl{padding:14px;border-radius:18px;border:1px solid var(--line);background:var(--panel)}
+.pl.me{border-color:rgba(226,184,74,.55);box-shadow:0 0 22px rgba(226,184,74,.1)}
+.pl.off{opacity:.45}
+.plh{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.plh h3{font-size:17px;flex:1}
+.plh h3 small{display:block;font:600 13px Rajdhani,sans-serif;color:var(--mute)}
+.pname{width:100%;min-height:40px;margin:0 0 10px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-size:16px}
+.pname::placeholder{color:var(--mute)}
+.sov{min-height:38px;padding:4px 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel2);color:var(--mute);font:700 14px Rajdhani,sans-serif}
+.sov[aria-pressed=true]{background:linear-gradient(180deg,#f0cd6a,#b98a12);color:#1a1208;border-color:transparent;box-shadow:0 0 14px rgba(226,184,74,.45)}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.st label{display:block;text-align:center;font:600 12px Rajdhani,sans-serif;color:var(--mute);margin-bottom:3px}
+.stp{display:grid;grid-template-columns:minmax(0,1fr);border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--panel2)}
+.stp output{text-align:center;font-size:20px;padding:2px 0}
+.stp div{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line)}
+.stp button{min-height:40px;border:0;background:none;font-size:20px;color:var(--gold)}
+.stp button+button{border-left:1px solid var(--line)}
+.stand{display:flex;flex-direction:column;gap:6px}
+.sr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
+</style>
+<section class="view" id="v-table" hidden>
+  <div class="grid2">
+    <div class="stack">
+      <div class="panel"><h2>Your house</h2><div class="houses" id="houseGrid"></div></div>
+      <div class="panel"><h2>End-game triggers</h2><div class="trig" id="trig"></div><div class="banner" id="endBanner"></div></div>
+      <div class="panel"><h2>Standings <small>visible points only</small></h2><div class="stand" id="stand"></div><p class="note">Helium x3, fleet track, Influence by Institute rank, plus 10 for the Sovereign. Hands not included.</p></div>
+    </div>
+    <div class="stack">
+      <div class="panel" style="padding-bottom:6px"><label class="tog" style="border:0"><span>Track the other houses<br><small class="mute">Auto-fills your Institute rank and "most/least" card checks</small></span><input type="checkbox" class="sw" id="track"></label></div>
+      <div class="stack" id="players"></div>
+    </div>
+  </div>
+</section>
+<style>
+.set{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.set:last-child{border-bottom:0}
+.set div{flex:1}
+.set b{display:block;font:700 17px Rajdhani,sans-serif;letter-spacing:.02em}
+.set span{font-size:13.5px;color:var(--mute)}
+.set .btn{flex:none;min-width:7.5em}
+.set .btn.arm{background:var(--red);color:#fff;border-color:var(--red);box-shadow:0 0 16px rgba(196,39,29,.5)}
+.rules{margin:0;padding-left:18px;font-size:14.5px;display:flex;flex-direction:column;gap:8px}
+.toast{position:fixed;left:50%;bottom:calc(var(--sa-b) + 84px);transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:#2a1f1c;border:1px solid var(--gold);color:var(--ink);font:600 15px Rajdhani,sans-serif;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+</style>
+<section class="view" id="v-settings" hidden>
+  <div class="grid2">
+    <div class="stack">
+      <div class="panel"><h2>Game</h2>
+        <div class="set"><div><b>Start new game</b><span>Clears your hand, the board, every house's Helium, fleet and Influence, and the Sovereign. Keeps your house, names and who's playing.</span></div><button class="btn red" data-act="newgame">New game</button></div>
+        <div class="set"><div><b>Clear my hand</b><span>Removes every card from your hand.</span></div><button class="btn red" data-act="hand">Clear</button></div>
+        <div class="set"><div><b>Clear the board</b><span>Removes every card you've tracked on the board.</span></div><button class="btn red" data-act="board">Clear</button></div>
+        <div class="set"><div><b>Reset everything</b><span>Back to factory settings: house, names, players and all game data.</span></div><button class="btn red" data-act="all">Reset</button></div>
+        <p class="note">Each button asks you to tap twice. Everything saves on this device only.</p>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="panel"><h2>House rules in this app</h2>
+        <ul class="rules">
+          <li>Everyone rolls the die at the start of their turn.</li>
+          <li>You use your house ability every turn you hold the Sovereign, not just when you gain it.</li>
+          <li>An Orange named after a character takes that character's name and color.</li>
+          <li>Over 7 cards costs 10 points each (Ceres can hold 8, since it banishes one at the end).</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+<div class="toast" id="toast" role="status"></div>
+</main>
+
+<nav class="tabbar" role="tablist">
+  <button class="tb" id="t-cards" role="tab" aria-selected="true" aria-controls="v-cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="7" y="3" width="13" height="17" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h10"/></svg>Cards</button>
+  <button class="tb" id="t-hand" role="tab" aria-selected="false" aria-controls="v-hand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="9" height="13" rx="1.6" transform="rotate(-14 7.5 12.5)"/><rect x="12" y="6" width="9" height="13" rx="1.6" transform="rotate(14 16.5 12.5)"/><rect x="7.5" y="4" width="9" height="14" rx="1.6"/></svg>Hand<b id="handCount">0</b></button>
+  <button class="tb" id="t-table" role="tab" aria-selected="false" aria-controls="v-table"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="10.5" ry="3.6" transform="rotate(-20 12 12)"/></svg>Table</button>
+  <button class="tb" id="t-settings" role="tab" aria-selected="false" aria-controls="v-settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Settings</button>
+</nav>
+
+<script>
+{
+const RAW = [["4d-painter","4D Painter","Violet",9,"Move a card from this location to the top of another location where there are no cards with the same color as it.","","",["31: if each of your cards is a different color."]],["administrator","Administrator","Copper",15,"If deployed on the Institute, reveal the top 2 cards of the deck and place them under this card in any order.","","",["15: if you have the least Influence on the Institute (or tied for the least)."]],["aegis-craftsman","Aegis Craftsman","Orange",15,"You may gain a Gold from this location. If you do, end your turn.","","You may treat this card as having the same name as any specific character.",["10: if with a Gold.","10: if with no Obsidians."]],["aja","Aja","Gold",15,"Choose an opponent; they banish 1 of their cards. Then banish Aja.","","",["15: if with Octavia."]],["alfrun","Alfrun","Obsidian",10,"You may gain Nero or Jopho from this location. If you do, regain Alfrun and end your turn.","","",["10: if with Nero.","10: if with Jopho."]],["alia-snowsparrow","Alia Snowsparrow","Obsidian",16,"Banish the top non-Gold card from any other location. If it's not Gray or Obsidian, gain 1 Helium.","","",["24: if only with Golds, Grays, and/or Obsidians."]],["antonia","Antonia","Gold",15,"Choose an opponent. They banish 1 of their cards. Then, banish Antonia.","","",["15: if with The Jackal or 2 other Golds.","-10: if with Victra or Sevro."]],["arlus","Arlus","Red",10,"Each neighboring player reveals a random card from their hand. If it is Gold, banish that card. If it is Red, banish Arlus.","","",["25: if with no Golds."]],["artificer","Artificer","Orange",10,"You may gain a Gold or any other Orange from this location. If you do, end your turn.","","You may treat this card as having the same name as any specific character.",["20: if with both another Orange and a Gold."]],["artisan-chef","Artisan Chef","Brown",10,"If deployed directly on top of a Gold, move that Gold to the top of another location and place 1 Infuence on the Institute.","","Ignore any lost points from Golds.",["5: for each Gold."]],["ash-lord","Ash Lord","Gold",25,"Banish all Blues from this location. If this banishes 2 or more Blues, regain Ash Lord.","","",["5: for each Blue.","5: for each banished Blue."]],["assassin","Assassin","Brown",5,"Banish the card directly under this one. If it's a Gold, place 1 Influence on the Institute.","","",["10: for each Obsidian."]],["auctioneer","Auctioneer","Copper",12,"Choose an opponent. That opponent chooses one: Gain 1 Helium, advance on the Fleet Track, or place 1 Influence on the Institute. You gain both other options.","","Gain 1 Helium, advance once on the Fleet Track, or place 1 Influence on the Institute.",[]],["banker","Banker","Silver",10,"You may pay 3 Helium to gain any card from this location. If you do, banish Banker.","","You may pay 3 Helium to gain the top card of any location.",[]],["bondilus","Bondilus","Copper",20,"If deployed on Mars, banish 1 non-Gold from this location.","","",["5: if you have the Sovereign token.","5: if with a Gold."]],["boneriders","Boneriders","Gold",15,"Gain the Sovereign token.","","",["15: if with The Jackal or a Gray."]],["bridge","Bridge","Gray",15,"Move a Pink or Violet from any location to directly under this card. You may gain that card; if you do, end your turn.","","You may treat this card as if it is any one other color (in addition to Gray).",["5: for each Pink & Violet on all locations."]],["calliope","Calliope","Pink",15,"Reveal the top card of the deck, then deploy it face-up on another location.","","",["20: if with The Jackal."]],["cassius","Cassius","Gold",25,"Gain the card directly under this one. Banish Cassius unless that card is a Gold.","","",["40: if with both Mustang & Darrow.","-20: if with Darrow (but not Mustang)."]],["ceo","Ceo","Silver",12,"You may regress once on the Fleet Track. If you do, gain 2 Helium.","","",["18: if you have at least 5 Helium."]],["codebreaker","Codebreaker","Green",8,"Reveal the bottom card of the deck. If it's a Gold or Silver, leave it there; otherwise gain it. Banish Codebreaker unless you deployed it on top of a Gold or Silver.","","",["22: if the first letter of the names of your cards are all different."]],["colonel-valentin","Colonel Valentin","Gray",10,"Move a Gold from any location to directly under this card. You may gain that card; if you do, end your turn.","","You may treat this card as if it is any one other color (in addition to Gray).",["5: for each Gold on all locations."]],["conversationalist","Conversationalist","Pink",15,"Move the top card from another location to under this card. If it's a White, gain it.","","",["15: if with a White."]],["cyther","Cyther","Orange",14,"You may gain a Blue from this location. If you do, end your turn.","","You may treat this card as having the same name as any specific character.",["16: if with a Blue."]],["dancer","Dancer","Red",8,"Gain 1 Helium. If you have 2 or more other Reds, reveal them to gain 2 more Helium.","","",["11: if with no Grays.","11: if with no Golds."]],["danto","Danto","Gray",10,"Move a Copper or White from any location to directly under this card. You may gain that card; if you do, end your turn.","","You may treat this card as if it is any one other color (in addition to Gray).",["5: for each Copper & White on all locations."]],["darrow","Darrow","Red",10,"Gain any other non-Gold from this location. Banish Darrow unless you deployed him on a Gold.","","",["30: if you have 7 or more cards (including Darrow)."]],["dataport-specialist","Dataport Specialist","Green",9,"If deployed on Jupiter, reveal the top 2 cards of the deck and place them under this card in any order.","","",["26: if with a Blue."]],["deanna","Deanna","Red",9,"Gain 1 Helium.","","",["26: if with another Red."]],["developer","Developer","Green",9,"You may gain any other card from this location. If you do, end your turn.","","",["?: Gain the core value of the top card of any location."]],["diplomat","Diplomat","Copper",16,"You and an opponent of your choice may place 1 Influence on the Institute.","","",["19: if you and any opponent have the exact same amount of Influence on the Institute."]],["dr.-virany","Dr. Virany","Yellow",9,"If deployed on Mars, reveal the top 2 cards of the deck and place them under this card in any order.","","You may gain any number of these banished cards: Victra, Sevro, Fitchner, and any Reds.",[]],["eo","Eo","Red",10,"Each opponent must reveal a Red. If they can't, they lose 1 Helium.","","",["10: for each other Red.","-10: if with a Gray (except Bridge)."]],["evey","Evey","Pink",15,"Banish Evey and all cards at this location. For each Gold banished, place 1 Influence token on the Institute (max 3).","","",["15: if with Darrow.","-15: if with Mickey."]],["firewall-expert","Firewall expert","Green",13,"Look at the top 3 cards of the deck. Place 1 of them face down at the top of each location. These cards are considered colorless while they are face down.","","",["22: if there is at least 1 location with no cards or where the top card is face down."]],["fitchner","Fitchner","Gold",25,"If deployed to the Institute, place 1 Influence there.","","",["10: if with a Red.","10: if with Sevro."]],["garden-trained-rose","Garden-trained Rose","Pink",16,"Move the card directly under this one to the top of another location. If it's a Silver, gain 1 Helium.","","",["14: if with a Silver."]],["gardener","Gardener","Brown",10,"If deployed directly on top of a Violet or Pink, move that card to the top of another location and gain 1 Helium.","","",["5: for each Violet & Pink."]],["gravboot-cobbler","Gravboot Cobbler","Orange",16,"You may gain a Gold or Gray from this location. If you do, end your turn.","","You may treat this card as having the same name as any specific character.",["14: if with a Gold or Gray."]],["group-counselor","Group Counselor","Yellow",35,"Choose up to 3 banished cards and place each of them either on the top or bottom of the deck.","","",["-1: per banished card."]],["hacker","Hacker","Green",15,"Reveal the top card of the deck. Either banish it or place (not deploy) it to the top of another location.","","Reveal the top card of the deck. Gain points equal to that card's core value.",[]],["harmony","Harmony","Red",7,"An opponent of your choice loses 1 Helium.","","",["33: if with only Reds, Pinks, Browns, and/or Obsidians."]],["helga","Helga","Obsidian",14,"Banish the card directly under this one. If it was the only other card on this location, gain 1 Helium.","","",["16: if with Pax au Telemanus or The Pax."]],["holiday","Holiday","Gray",15,"Move an Orange or Blue from any location to directly under this card. You may gain that card; if you do, end your turn.","","You may treat this card as if it is any one other color (in addition to Gray).",["5: for each Orange & Blue on all locations."]],["holo-designer","Holo Designer","Green",7,"If deployed on Luna, reveal the top 2 cards of the deck and place them under this card in any order.","","",["28: if with a Violet."]],["holo-host","Holo Host","Violet",12,"If you have more Influence on the Institute than the player to your right, give them the Holo Host, gain the top 2 cards of the deck, then end your turn.","","",["18: if you have the most Influence on the Institute (or tied for the most)."]],["howlers","The Howlers","Gold",20,"","When an opponent tries to steal or banish your cards, reveal this to block them.","",["15: if with Sevro."]],["hypnotist","Hypnotist","Yellow",15,"In clockwise order starting with you, each player selects a card from their hand, banishes it, and gains the top card of the deck.","","Banish 1 other card from your hand and gain the top card of the deck.",[]],["investor","Investor","Silver",15,"Choose a color other than Silver. Gain 1 Helium for each card of that color at this location.","","Choose a color other than Silver and gain 1 Helium for each card of that color on Mars.",[]],["invictus","Invictus","Blue",19,"If deployed on Mars, advance once on the Fleet Track.","","",["16: if you are the most advanced on the Fleet Track (or tied for the most).","-9: if an opponent is more advanced on the Fleet Track."]],["jackal","The Jackal","Gold",10,"Gain the Sovereign token.","","",["30: if you have the Sovereign Token.","-30: if with Darrow or Octavia."]],["janitor","Janitor","Brown",10,"If deployed directly on top of a Green, Yellow, or Blue, move that card to the top of another location and advance once on the Fleet Track.","","",["5: for each Green, Yellow, and Blue."]],["jopho","Jopho","Obsidian",10,"You may gain Alfrun or Nero from this location. If you do, regain Jopho and end your turn.","","",["10: if with Alfrun.","10: if with Nero."]],["judge","Judge","White",10,"","When an opponent tries to steal or banish any of your cards, reveal this to block them.","",["3: for each of your cards."]],["justice","Justice","White",15,"","You may reveal this whenever an opponent tries to take the Sovereign token from you. If you do, banish this card to keep the token, then gain the top card of the deck.","If you have the Sovereign token, gain 1 card of your choice from Luna.",[]],["karnus","Karnus","Gold",15,"Banish the card directly under this one. If the banished card is Mustang, The Jackal, or Nero, you may also choose an opponent. If you do, they banish 1 of their cards.","","",["30: if with Cassius.","-15: if with Mustang, The Jackal, or Nero."]],["lawyer","Lawyer","Copper",13,"Place 1 Influence on the Institute.","","",["12: if with a White (not the Judge).","22: if with the Judge."]],["loan-shark","Loan Shark","Silver",13,"Choose an opponent. They may give you 2 Helium to immediately take 1 turn out of order (but may not gain Loan Shark) before you finish your turn. Otherwise they must give you 1 Helium.","","",["7: if you have at least 7 cards."]],["lorn","Lorn","Gold",20,"If the card directly under this one is a Gold, banish that card.","","",["15: if with no other Golds."]],["lysander","Lysander","Gold",10,"Gain the top card of the deck. Banish Lysander unless you deployed him on Luna.","","",["20: if you have the Sovereign token, Octavia, or Cassius."]],["magistrate","Magistrate","White",20,"If you have the Sovereign token, gain 1 Helium.","","",["15: if you have at least 3 Helium, 3 Influence on the Institute, and at least level 3 on the Fleet Track."]],["martyr","Martyr","White",15,"","If an opponent tries to take the Sovereign token from you, you may block them by revealing and banishing this card, then gain the top card of the deck.","If you have the Sovereign token, gain 1 card of your choice from Mars.",[]],["masseuse","Masseuse","Pink",14,"Move the top card of another location to the top of a different location. Gain the original location bonus for that card.","","",["16: if with a Copper."]],["matteo","Matteo","Pink",13,"Move any other card from this location to the top of another location. If it's a Pink, place 1 Influence token on the Institute.","","",["17: if with a Pink or Quicksilver."]],["mess-hall-cook","Mess Hall Cook","Brown",10,"If deployed directly on top of a Gray or Orange, move that card to the top of another location and advance once on the Fleet Track.","","",["5: for each Gray and Orange."]],["mickey-the-carver","Mickey The Carver","Violet",15,"You may banish a Red from your hand. If you do, reveal cards from the deck until you find a Gold. Gain it and place the revealed cards at the bottom of the deck in any order.","","",["10: if there is at least 1 banished Red.","10: if with a Gold."]],["modjob","Modjob","Brown",10,"If deployed directly on top of a Red or Brown, deploy that card to the top of another location.","","",["5: for each Red and Brown (including Modjob)."]],["morning-star","Morning Star","Blue",35,"If deployed on Jupiter, advance once on the Fleet Track.","","",["-15: unless with Orion, Virga, or Pelus."]],["musician","Musician","Violet",8,"Move a card with an even core value from this location to the top of another location.","","",["32: if the core value of each of your cards is an even number."]],["mustang","Mustang","Gold",20,"Gain 1 banished card. If that card is not a Gold, banish Mustang.","","",["5: for each different color."]],["nanny","Nanny","Brown",10,"If deployed directly on top of a Silver, White, or Copper, move that card to the top of another location and gain 1 Helium.","","",["5: for each Silver, White, and Copper."]],["nero","Nero","Gold",25,"Gain 1 Helium for each Red at this location.","","",["10: if you have the Sovereign token.","-5: each for Cassius, Karnus, and Octavia."]],["octavia","Octavia","Gold",30,"If you have the Sovereign token, gain the bottom card on Luna (if it's not this card); banish Octavia unless that card is a Gold.","","",["-30: if you don't have either the Sovereign token or Lysander."]],["online-gambler","Online Gambler","Green",7,"Name 3 colors, then reveal the top card of the deck. If it matches a color you named, gain it and banish this card. Otherwise, banish the revealed card.","","Name 1 non-Gold color. Reveal 7 cards from the top of the deck and gain all cards of that color. Shuffle and return the other cards to the top of the deck.",[]],["orator","Orator","White",19,"If you have the Sovereign token, place 1 Influence on the Institute.","","",["21: if you don't have the Sovereign token."]],["orion","Orion","Blue",18,"If this is deployed on Mars, Luna, or The Institute, deploy one other Blue from this location to Jupiter.","","",["10: if with Pax au Telemanus or The Pax.","?: Gain points equal to your position on the Fleet Track (0−10)."]],["pathologist","Pathologist","Yellow",5,"Banish the bottom card of this location (if it's not this card).","","",["10: if there are 5–9 banished cards at the beginning of end-game scoring.","25: if there are at least 10 banished cards at the beginning of end-game scoring."]],["pax","The Pax","Blue",20,"If deployed on Luna, advance once on the Fleet Track.","","",["15: if with Darrow, Sevro, Orion, Virga, or Pelus."]],["pax-au-telemanus","Pax au telemanus","Gold",15,"","When an opponent tries to steal or banish your cards, reveal this to block them.","",["20: if with an Obsidian or Mustang."]],["pelus","Pelus","Blue",5,"Advance twice on the Fleet Track, then all other players advance once on the Fleet Track.","","",["20: if your Fleet Track position is 5–7.","35: if your Fleet Track position is 8–10."]],["politician","Politician","Copper",15,"You may reveal 2 Golds from your hand. If you do, place 2 Influence on the Institute.","","",["15: if you have the most Influence on the Institute (or tied for the most)."]],["priestess","Priestess","White",20,"If you have the Sovereign token, advance once on the Fleet Track.","","",["20: if with only cards having core values of at least 20 points."]],["psychologist","Psychologist","Yellow",20,"You may place (not deploy) 1 or 2 banished cards on the top of one location.","","If you have the fewest cards in hand (ties count). Gain 1 random banished card.",[]],["pulse-armorer","Pulse Armorer","Orange",13,"You may gain a Gray from this location. If you do, end your turn.","","You may treat this card as having the same name as any specific character.",["17: if with a Gray."]],["pulse-fistengineer","Pulse Fistengineer","Orange",12,"You may gain an Obsidian from this location. If you do, end your turn.","","You may treat this card as having the same name as any specific character.",["18: if with an Obsidian."]],["quicksilver","Quicksilver","Silver",40,"Steal 1 Helium from the opponent with the most Helium (if tied, you choose which of those opponents).","","",["-30: if any opponent has more Helium than you."]],["quietus","Quietus","Blue",14,"If deployed on the Institute, advance once on the Fleet Track.","","",["16: if you have the most Influence on the Institute (or tied for the most)."]],["ragnar","Ragnar","Obsidian",20,"Banish the top card of another location. If it's a Gold or a Gray, place 1 Influence on the Institute.","","",["10: if with an Orange.","10: if with Sefi."]],["razor-designer","Razor Designer","Orange",17,"You may gain a Gold from this location. If you do, end your turn.","","You may treat this card as having the same name as any specific character.",["13: if with a Gold and no Obsidians."]],["reporter","Reporter","Violet",6,"If you have more Helium than the player to your right, give them the Reporter, gain the top 2 cards of the deck, then end your turn.","","",["29: if you have the most Helium (or tied for the most)."]],["researcher","Researcher","Yellow",13,"Place a random banished card at the bottom of this location.","","",["17: if there are 4 or fewer banished cards at the beginning of end-game scoring."]],["romulus","Romulus","Gold",25,"Gain 1 Blue from this location. Banish Romulus unless you deployed him directly on top of a Gold.","","",["15: if you have the Sovereign Token.","-25: if with Roque or Octavia or without a Blue."]],["roque","Roque","Gold",20,"Look at an opponent's hand, name a card, then randomly select a card from their hand. If you select the named card, banish it and banish Roque.","","",["5: for each Blue."]],["seer","Seer","White",19,"If you have the Sovereign token, reveal the top card of the deck and place (not deploy) it on another location.","","",["11: if you have the Sovereign token."]],["sefi","Sefi","Obsidian",20,"Gain another Obsidian from this location.","","",["20: if with Ragnar.","-5: for each Gold."]],["sevro","Sevro","Gold",15,"Banish the card directly under this one. You may reveal The Howlers to instead gain that card.","","",["20: if with Victra, The Howlers, or a Red."]],["sponsor","Sponsor","Silver",20,"You may pay 1 Helium to place 2 Influence on the Institute.","","",["2: for each of your Influence tokens on the Institute."]],["stained","Stained","Obsidian",15,"Banish any other card from this location. If it's an Obsidian, place 1 Influence on the Institute.","","",["15: if this is your only Obsidian."]],["stock-broker","Stock broker","Silver",10,"You may lose 1 Influence from the Institute. If you do, gain 2 Helium.","","",["5: for each Helium (max 25 points)."]],["sun-hwa","Sun-Hwa","Gray",15,"Move an Obsidian or Green from any location to directly under this card. You may gain that card; if you do, end your turn.","","You may treat this card as if it is any one other color (in addition to Gray).",["5: for each Obsidian & Green on all locations."]],["surgeon","Surgeon","Yellow",0,"You may banish a non-Gold from your hand and gain a banished Gold.","","Gain any 1 banished Gold.",["5: for each Gold."]],["tactus","Tactus","Gold",20,"You may steal 1 card from an opponent (they choose the card). If you do, banish Tactus and end your turn.","","",["20: if with Octavia, Darrow, or a Pink."]],["telemanuses","The Telemanuses","Gold",20,"Move all cards under this card from this location to the top of another location in the same order.","","",["15: if with Pax au Telemanus or The Pax."]],["theodora","Theodora","Pink",16,"You may move the bottom card of this location on top of this card. If it's a Gold or Red, gain it, then end your turn.","","",["14: if with a Gold or Red (but not both)."]],["timony","Timony","Copper",10,"For each Gold at the Institute, place 1 influence token there.","","",["3: for each of your Influence tokens on the Institute."]],["trigg","Trigg","Gray",15,"Move a Gray or Yellow from any location to under this card. You may gain that card; if you do, end your turn.","","You may treat this card as if it is any one other color (in addition to Gray).",["5: for each Gray & Yellow on all locations."]],["ugly-dan","Ugly Dan","Gray",20,"Move a Red or Brown from any location to under this card. You may gain that card; if you do, end your turn.","","You may treat this card as if it is any one other color (in addition to Gray).",["5: for each Red & Brown on all locations."]],["uncle-narol","Uncle Narol","Red",10,"Gain 2 Helium.","","",["40: if with only cards having core values of 10 points or less."]],["victra","Victra","Gold",20,"Gain the bottom card of this location (if it's not this card). Banish Victra unless you deployed her on a Gold.","","",["10: if with The Howlers.","10: if with Sevro or Darrow."]],["virga","Virga","Blue",10,"Advance twice on the Fleet Track, then all other players advance once on the Fleet Track.","","",["15: if your Fleet Track position is 6–8.","30: if your Fleet Track position is 9 or 10."]],["vlogger","Vlogger","Violet",7,"If you're further on the Fleet Track than the player to your right, give them the Vlogger, gain the top 2 cards of the deck, then end your turn.","","",["23: if you are the furthest on the Fleet track (or tied for the furthest)."]],["zanzibar","Zanzibar","Violet",9,"Move a card with an odd core value from this location to the top of another location.","","",["31: if the core value of each of your cards is an odd number."]]];
+const COLORS=['Gold','Red','Pink','Orange','Yellow','Green','Copper','Silver','Blue','Violet','White','Gray','Brown','Obsidian'];
+const COLSET=new Set(COLORS);
+const HEX={Gold:'#e2b84a',Red:'#d6372b',Pink:'#ee93b8',Orange:'#f08a2c',Yellow:'#f4d84f',Green:'#3fb06a',Copper:'#c27a3e',Silver:'#b9c0c8',Blue:'#3d7fe6',Violet:'#9a63e0',White:'#f4f1ea',Gray:'#7d8287',Brown:'#8b5e36',Obsidian:'#4a4a58'};
+const FLEET=[0,1,3,6,10,15,21,28,34,39,43];
+const RATE={1:4,2:2,3:1};
+const HOUSES=['Apollo','Ceres','Diana','Jupiter','Mars','Minerva'];
+const HC={Apollo:'#f2c94c',Ceres:'#7cc36b',Diana:'#a98be8',Jupiter:'#4f8ff0',Mars:'#e2483c',Minerva:'#b8c2cc'};
+const LOCS=['Jupiter','Mars','Luna','Institute'];
+const C={};RAW.forEach(r=>C[r[0]]={id:r[0],name:r[1],color:r[2],core:r[3],dep:r[4],blk:r[5],end:r[6],bon:r[7]});
+const IDS=RAW.map(r=>r[0]);
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const $=id=>document.getElementById(id);
+const dot=c=>`<span class="dot" style="--c:${HEX[c]}"></span>`;
+const hb=h=>`<span class="hb" style="--hc:${HC[h]}">${h.slice(0,2)}</span>`;
+
+/* names each card's bonus checks, used to pick Orange names */
+const REFS={aja:['octavia'],boneriders:['jackal'],calliope:['jackal'],helga:['pax-au-telemanus','pax'],howlers:['sevro'],matteo:['quicksilver'],orion:['pax-au-telemanus','pax'],pax:['darrow','sevro','orion','virga','pelus'],'pax-au-telemanus':['mustang'],ragnar:['sefi'],sevro:['victra','howlers'],tactus:['octavia','darrow'],telemanuses:['pax-au-telemanus','pax'],alfrun:['nero','jopho'],evey:['darrow'],fitchner:['sevro'],jopho:['alfrun','nero'],karnus:['cassius'],victra:['howlers','sevro','darrow'],antonia:['jackal'],cassius:['mustang','darrow'],lysander:['octavia','cassius'],octavia:['lysander'],sefi:['ragnar'],'morning-star':['orion','virga','pelus'],lawyer:['judge']};
+const ALLREFS=new Set(Object.values(REFS).flat());
+const REP={};COLORS.forEach(c=>{REP[c]=IDS.find(id=>C[id].color===c&&!ALLREFS.has(id))});
+
+/* end-game bonus scorers, one per card */
+const BOARD={bridge:['Pink','Violet'],'colonel-valentin':['Gold'],danto:['Copper','White'],holiday:['Orange','Blue'],'sun-hwa':['Obsidian','Green'],trigg:['Gray','Yellow'],'ugly-dan':['Red','Brown']};
+const SC={
+'artisan-chef':s=>5*s.cnt('Gold'),assassin:s=>10*s.cnt('Obsidian'),gardener:s=>5*s.cnt('Violet','Pink'),janitor:s=>5*s.cnt('Green','Yellow','Blue'),
+'mess-hall-cook':s=>5*s.cnt('Gray','Orange'),modjob:s=>5*s.cnt('Red','Brown'),nanny:s=>5*s.cnt('Silver','White','Copper'),roque:s=>5*s.cnt('Blue'),
+surgeon:s=>5*s.cnt('Gold'),judge:s=>3*s.n,mustang:s=>5*s.colorCount(),sefi:s=>s.p(s.has('ragnar'),20)+s.p(true,-5*s.cnt('Gold')),
+sponsor:s=>2*s.inf,timony:s=>3*s.inf,'stock-broker':s=>Math.min(25,5*s.he),
+'ash-lord':s=>5*s.cnt('Blue')+5*s.banBlue,'group-counselor':s=>s.p(true,-s.ban),
+aja:s=>s.p(s.has('octavia'),15),boneriders:s=>s.p(s.has('jackal','Gray'),15),calliope:s=>s.p(s.has('jackal'),20),conversationalist:s=>s.p(s.has('White'),15),
+cyther:s=>s.p(s.hasO('Blue'),16),'dataport-specialist':s=>s.p(s.has('Blue'),26),'garden-trained-rose':s=>s.p(s.has('Silver'),14),'gravboot-cobbler':s=>s.p(s.hasO('Gold','Gray'),14),
+helga:s=>s.p(s.has('pax-au-telemanus','pax'),16),'holo-designer':s=>s.p(s.has('Violet'),28),howlers:s=>s.p(s.has('sevro'),15),masseuse:s=>s.p(s.has('Copper'),16),
+matteo:s=>s.p(s.hasO('Pink')||s.has('quicksilver'),17),orion:s=>s.p(s.has('pax-au-telemanus','pax'),10)+s.fl,pax:s=>s.p(s.has('darrow','sevro','orion','virga','pelus'),15),
+'pax-au-telemanus':s=>s.p(s.has('Obsidian','mustang'),20),'pulse-armorer':s=>s.p(s.hasO('Gray'),17),'pulse-fistengineer':s=>s.p(s.hasO('Obsidian'),18),
+ragnar:s=>s.p(s.has('Orange'),10)+s.p(s.has('sefi'),10),sevro:s=>s.p(s.has('victra','howlers','Red'),20),tactus:s=>s.p(s.has('octavia','darrow','Pink'),20),
+telemanuses:s=>s.p(s.has('pax-au-telemanus','pax'),15),'aegis-craftsman':s=>s.p(s.hasO('Gold'),10)+s.p(!s.hasO('Obsidian'),10),
+alfrun:s=>s.p(s.has('nero'),10)+s.p(s.has('jopho'),10),bondilus:s=>s.p(s.sov,5)+s.p(s.has('Gold'),5),evey:s=>s.p(s.has('darrow'),15)+s.p(s.has('mickey-the-carver'),-15),
+fitchner:s=>s.p(s.has('Red'),10)+s.p(s.has('sevro'),10),jopho:s=>s.p(s.has('alfrun'),10)+s.p(s.has('nero'),10),
+karnus:s=>s.p(s.has('cassius'),30)+s.p(s.has('mustang','jackal','nero'),-15),victra:s=>s.p(s.has('howlers'),10)+s.p(s.has('sevro','darrow'),10),
+arlus:s=>s.p(!s.has('Gold'),25),dancer:s=>s.p(!s.has('Gray'),11)+s.p(!s.has('Gold'),11),deanna:s=>s.p(s.hasO('Red'),26),lorn:s=>s.p(!s.hasO('Gold'),15),
+antonia:s=>s.p(s.has('jackal')||s.cntO('Gold')>=2,15)+s.p(s.has('victra','sevro'),-10),artificer:s=>s.p(s.hasO('Orange')&&s.hasO('Gold'),20),
+cassius:s=>s.p(s.has('mustang')&&s.has('darrow'),40)+s.p(s.has('darrow')&&!s.has('mustang'),-20),'razor-designer':s=>s.p(s.hasO('Gold')&&!s.hasO('Obsidian'),13),
+theodora:s=>s.p(s.has('Gold')!==s.has('Red'),14),romulus:s=>s.p(s.sov,15)+s.p(s.has('roque','octavia')||!s.has('Blue'),-25),
+jackal:s=>s.p(s.sov,30)+s.p(s.has('darrow','octavia'),-30),nero:s=>s.p(s.sov,10)+s.p(true,-5*s.cnt('cassius','karnus','octavia')),
+lawyer:s=>s.p(s.hasExcept('White','judge'),12)+s.p(s.has('judge'),22),'morning-star':s=>s.p(!s.has('orion','virga','pelus'),-15),
+stained:s=>s.p(s.cnt('Obsidian')===1,15),'alia-snowsparrow':s=>s.p(s.allAre('Gold','Gray','Obsidian'),24),harmony:s=>s.p(s.allAre('Red','Pink','Brown','Obsidian'),33),
+priestess:s=>s.p(s.allCore(v=>v>=20),20),'uncle-narol':s=>s.p(s.allCore(v=>v<=10),40),'4d-painter':s=>s.p(s.distinctPrim(),31),codebreaker:s=>s.p(s.distinctInit(),22),
+musician:s=>s.p(s.allCore(v=>v%2===0),32),zanzibar:s=>s.p(s.allCore(v=>v%2===1),31),darrow:s=>s.p(s.n>=7,30),'loan-shark':s=>s.p(s.n>=7,7),
+seer:s=>s.p(s.sov,11),orator:s=>s.p(!s.sov,21),lysander:s=>s.p(s.sov||s.has('octavia','cassius'),20),octavia:s=>s.p(!(s.sov||s.has('lysander')),-30),
+ceo:s=>s.p(s.he>=5,18),magistrate:s=>s.p(s.he>=3&&s.inf>=3&&s.fl>=3,15),
+'holo-host':s=>s.p(s.f.mostInf,18),politician:s=>s.p(s.f.mostInf,15),quietus:s=>s.p(s.f.mostInf,16),administrator:s=>s.p(s.f.leastInf,15),
+reporter:s=>s.p(s.f.mostHe,29),quicksilver:s=>s.p(s.f.oppMoreHe,-30),vlogger:s=>s.p(s.f.mostFl,23),diplomat:s=>s.p(s.f.tieInf,19),
+invictus:s=>s.p(s.f.mostFl,16)+s.p(s.f.oppMoreFl,-9),
+pelus:s=>s.fl>=8?35:s.fl>=5?20:0,virga:s=>s.fl>=9?30:s.fl>=6?15:0,
+pathologist:s=>s.ban>=10?25:s.ban>=5?10:0,researcher:s=>s.p(s.ban<=4,17),'mickey-the-carver':s=>s.p(s.f.banRed,10)+s.p(s.has('Gold'),10),
+'firewall-expert':s=>s.p(s.f.firewall,22),developer:s=>s.devTop,
+eo:s=>10*s.cntO('Red')+s.p(s.hasExcept('Gray','bridge'),-10)
+};
+Object.keys(BOARD).forEach(id=>{SC[id]=s=>5*s.board(id)});
+
+/* scoring: a renamed Orange takes that character's name AND color (house rule) */
+function bonus(hand,st,asg){
+  const col={},nm={},prim={};
+  for(const id of hand){const t=asg.o[id];const base=t?C[t].color:C[id].color;prim[id]=base;nm[id]=t||id;col[id]=asg.g[id]?[base,asg.g[id]]:[base]}
+  const match=(id,ts)=>ts.some(t=>COLSET.has(t)?col[id].includes(t):nm[id]===t);
+  let self=null,noNeg=false;
+  const s={n:hand.length,he:st.he,fl:st.fl,inf:st.inf,sov:st.sov,f:st.f,ban:st.ban,banBlue:st.banBlue,devTop:st.devTop,
+    cnt:(...t)=>hand.filter(id=>match(id,t)).length,cntO:(...t)=>hand.filter(id=>id!==self&&match(id,t)).length,
+    has:(...t)=>hand.some(id=>match(id,t)),hasO:(...t)=>hand.some(id=>id!==self&&match(id,t)),
+    hasExcept:(c,ex)=>hand.some(id=>id!==ex&&col[id].includes(c)),
+    p:(c,v)=>c?(v<0&&noNeg?0:v):0,allAre:(...cs)=>hand.every(id=>cs.includes(prim[id])),allCore:f=>hand.every(id=>f(C[id].core)),
+    distinctPrim:()=>new Set(hand.map(id=>prim[id])).size===hand.length,colorCount:()=>new Set(hand.flatMap(id=>col[id])).size,
+    distinctInit:()=>{const a=hand.map(id=>C[nm[id]].name[0].toUpperCase());return new Set(a).size===a.length},
+    board:id=>st.board[id]};
+  const chef=hand.includes('artisan-chef');const per={};let sum=0;
+  for(const id of hand){const f=SC[id];self=id;noNeg=chef&&prim[id]==='Gold';const v=f?f(s):0;per[id]=v;sum+=v}
+  return {sum,per};
+}
+function optimize(hand,st,exact){
+  const gr=hand.filter(id=>C[id].color==='Gray'),or=hand.filter(id=>C[id].color==='Orange');
+  const gOpt=[null,...COLORS.filter(c=>c!=='Gray')];
+  const refs=new Set();hand.forEach(id=>(REFS[id]||[]).forEach(r=>refs.add(r)));
+  const oOpt=[null,...refs,...COLORS.filter(c=>c!=='Orange').map(c=>REP[c])];
+  const slots=[...gr.map(id=>({id,k:'g',opts:gOpt})),...or.map(id=>({id,k:'o',opts:oOpt}))];
+  const mk=v=>{const a={g:{},o:{}};slots.forEach((sl,i)=>{if(v[i])a[sl.k][sl.id]=v[i]});return a};
+  if(!slots.length)return {...bonus(hand,st,{g:{},o:{}}),asg:{g:{},o:{}}};
+  let best={sum:-1e9};
+  const prod=slots.reduce((p,sl)=>p*sl.opts.length,1);
+  if(exact&&prod<=6000){
+    const rec=(i,v)=>{if(i===slots.length){const a=mk(v),r=bonus(hand,st,a);if(r.sum>best.sum)best={...r,asg:a};return}for(const o of slots[i].opts){v[i]=o;rec(i+1,v)}};
+    rec(0,[]);return best;
+  }
+  let bv=slots.map(()=>null);best={...bonus(hand,st,mk(bv)),asg:mk(bv)};
+  for(let pass=0;pass<2;pass++)slots.forEach((sl,i)=>{for(const o of sl.opts){const v=bv.slice();v[i]=o;const a=mk(v),r=bonus(hand,st,a);if(r.sum>best.sum){best={...r,asg:a};bv=v}}});
+  return best;
+}
+function score(hand,st,exact=true,ceresDone=false){
+  if(st.house==='Ceres'&&!ceresDone&&hand.length>1){
+    let b=null;for(const k of hand){const r=score(hand.filter(x=>x!==k),st,exact,true);if(!b||r.total>b.total)b={...r,ceresBanish:k}}return b;
+  }
+  const b=optimize(hand,st,exact);const core=hand.reduce((a,id)=>a+C[id].core,0);
+  const he=st.he*3,fl=FLEET[st.fl],sov=st.sov?10:0,inf=st.inf*RATE[st.rank],pen=-10*Math.max(0,hand.length-7);
+  return {total:core+b.sum+he+fl+sov+inf+pen,core,bonus:b.sum,per:b.per,asg:b.asg,he,fl,sov,inf,pen};
+}
+
+/* saved state */
+const mkP=()=>{const p={};HOUSES.forEach(h=>p[h]={on:true,he:0,fl:0,inf:0,cards:5,name:''});return p};
+const DEF={hand:[],board:[],bLoc:'Mars',table:{me:'Mars',track:true,sov:null,p:mkP()},x:{rank:2,ban:0,banBlue:0,devTop:15,board:{},f:{mostInf:false,leastInf:false,mostHe:false,oppMoreHe:false,mostFl:false,oppMoreFl:false,tieInf:false,banRed:false,firewall:false}}};
+let S;try{S=JSON.parse(localStorage.getItem('rr-helper-v2'))}catch(e){}
+if(!S||!Array.isArray(S.hand))S=structuredClone(DEF);
+S.hand=S.hand.filter(id=>C[id]);S.board=(S.board||[]).filter(b=>b&&C[b.id]);S.bLoc=S.bLoc||'Mars';
+S.table={...DEF.table,...S.table,p:{...mkP(),...(S.table||{}).p}};HOUSES.forEach(h=>{S.table.p[h]={...mkP()[h],...S.table.p[h]}});S.x={...DEF.x,...S.x,f:{...DEF.x.f,...(S.x||{}).f},board:{...(S.x||{}).board}};
+const save=()=>{try{localStorage.setItem('rr-helper-v2',JSON.stringify(S))}catch(e){}};
+
+/* effective scoring state, built from the Table tab plus manual card checks */
+function opps(){return HOUSES.filter(h=>h!==S.table.me&&S.table.p[h].on)}
+function eff(mod={}){
+  const T=S.table,me=T.me,mine={...T.p[me],...(mod.mine||{})};
+  const sov=mod.sov!==undefined?mod.sov:T.sov===me;
+  let rank=S.x.rank,f={...S.x.f};
+  const op=opps().map(h=>T.p[h]);
+  if(T.track&&op.length){
+    const allInf=[mine.inf,...op.map(p=>p.inf)];const d=[...new Set(allInf)].sort((a,b)=>b-a);
+    rank=mine.inf===d[0]?1:mine.inf===d[1]?2:3;
+    const mx=k=>Math.max(...op.map(p=>p[k])),mn=k=>Math.min(...op.map(p=>p[k]));
+    f.mostInf=mine.inf>=mx('inf');f.leastInf=mine.inf<=mn('inf');f.tieInf=op.some(p=>p.inf===mine.inf);
+    f.mostHe=mine.he>=mx('he');f.oppMoreHe=mx('he')>mine.he;f.mostFl=mine.fl>=mx('fl');f.oppMoreFl=mx('fl')>mine.fl;
+  }
+  const board={};Object.keys(BOARD).forEach(id=>{board[id]=S.board.length?S.board.filter(b=>BOARD[id].includes(C[b.id].color)).length:(S.x.board[id]??2)});
+  const devTop=S.board.length?Math.max(...S.board.map(b=>C[b.id].core)):S.x.devTop;
+  return {house:me,he:mine.he,fl:mine.fl,inf:mine.inf,sov,rank,f,ban:S.x.ban,banBlue:S.x.banBlue,devTop,board};
+}
+
+/* memoised analysis */
+let A=null;
+function analyse(){
+  if(A)return A;const h=S.hand,st=eff();const r=score(h,st);
+  const kv={};h.forEach(k=>kv[k]=r.total-score(h.filter(x=>x!==k),st).total);
+  const weak=h.length?h.slice().sort((a,b)=>kv[a]-kv[b])[0]:null;
+  const fast=score(h,st,false).total;const fit={};
+  IDS.forEach(id=>{if(h.includes(id)){fit[id]=null;return}const nh=weak?h.filter(x=>x!==weak).concat(id):h.concat(id);fit[id]=h.length?score(nh,st,false).total-fast:null});
+  const d=m=>score(h,eff(m)).total-r.total;
+  const mine=S.table.p[S.table.me];
+  const dHe=d({mine:{he:mine.he+1}}),dFl=mine.fl<10?d({mine:{fl:mine.fl+1}}):0,dInf=mine.inf<10?d({mine:{inf:mine.inf+1}}):0;
+  const houseVal={Mars:dHe,Jupiter:dFl,Diana:dInf,Minerva:Math.round((dHe+dFl+dInf+Math.max(dHe,dFl,dInf)+3)/6),Apollo:1,Ceres:3}[st.house];
+  const dSov=st.sov?0:d({sov:true});
+  const loc={Luna:dSov+houseVal,Jupiter:dFl,Mars:dHe,Institute:dInf};
+  return A={r,st,kv,weak,fit,loc,houseVal,dSov};
+}
+const changed=()=>{A=null;save();renderAll()};
+
+/* ---------- cards tab ---------- */
+const ui={q:'',colors:new Set(),sort:'name'};
+$('colorChips').innerHTML=COLORS.map(c=>`<button class="chip" data-c="${c}" aria-pressed="false">${dot(c)}${c}</button>`).join('')+`<button class="chip" data-c="__clear">Clear</button>`;
+function renderCards(){
+  const q=ui.q.trim().toLowerCase();const a=S.hand.length?analyse():null;const fit=a?a.fit:{};
+  const onB=new Set(S.board.map(b=>b.id));
+  let list=IDS.map(id=>C[id]).filter(c=>(!ui.colors.size||ui.colors.has(c.color))&&(!q||[c.name,c.color,c.dep,c.blk,c.end,...c.bon].join(' ').toLowerCase().includes(q)));
+  const by={name:(x,y)=>x.name.localeCompare(y.name),vp:(x,y)=>y.core-x.core||x.name.localeCompare(y.name),color:(x,y)=>COLORS.indexOf(x.color)-COLORS.indexOf(y.color)||x.name.localeCompare(y.name),fit:(x,y)=>(fit[y.id]??-999)-(fit[x.id]??-999)};
+  list.sort(by[ui.sort]);
+  $('cardCount').textContent=`${list.length} of 112 cards`;
+  $('cardList').innerHTML=list.length?list.map(c=>{const inH=S.hand.includes(c.id),inB=onB.has(c.id),f=fit[c.id];
+    return `<article class="card${inH?' inhand':''}" style="--c:${HEX[c.color]}"><div class="ch"><div><h3>${esc(c.name)}</h3><div class="caste">${dot(c.color)}${c.color}${inB?'<span class="badge">ON BOARD</span>':''}</div></div><div class="vp num gold">${c.core}<small>core</small></div></div>`+
+    (c.dep?`<p class="ab"><b>DEPLOY</b>${esc(c.dep)}</p>`:'')+(c.blk?`<p class="ab"><b>BLOCK</b>${esc(c.blk)}</p>`:'')+(c.end?`<p class="ab"><b>END OF GAME</b>${esc(c.end)}</p>`:'')+
+    (c.bon.length?`<ul class="bon">${c.bon.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`:'')+
+    (f!=null?`<div class="fit ${f>=0?'pos':'neg'}">${f>=0?'+':''}${f} for your hand</div>`:'')+
+    `<div class="acts"><button class="btn${inH?' on':''}" data-hand="${c.id}">${inH?'In hand':'+ Hand'}</button><button class="btn red" data-board="${c.id}">${inB?'On board':'+ Board'}</button></div></article>`}).join(''):`<div class="empty">No cards match. Try another word or clear the colors.</div>`;
+}
+
+/* ---------- hand tab ---------- */
+function asgLabel(id,asg){if(asg.g[id])return `also counts as ${asg.g[id]}`;if(asg.o[id]){const t=C[asg.o[id]];return ALLREFS.has(t.id)?`named ${t.name} (${t.color})`:`named as a ${t.color}`}return ''}
+function renderHand(){
+  const h=S.hand;$('handCount').textContent=h.length;$('handCount').hidden=!h.length;
+  const {r,st,kv,weak,fit,loc,houseVal,dSov}=analyse();
+  $('total').textContent=r.total;
+  $('scoreNote').textContent=r.ceresBanish?`Ceres banishes ${C[r.ceresBanish].name} at the end`:`House ${st.house}${st.sov?' - holding the Sovereign':''}`;
+  const P=(l,v)=>`<span class="part">${l}<b>${v}</b></span>`;
+  $('parts').innerHTML=P('Cards',r.core)+P('Bonuses',r.bonus)+P('Helium',r.he)+P('Fleet',r.fl)+P(`Influence x${RATE[st.rank]}`,r.inf)+P('Sovereign',r.sov)+(r.pen?P('Over 7',r.pen):'');
+  $('handSize').textContent=`${h.length} of ${st.house==='Ceres'?8:7}`;
+  const order=h.slice().sort((a,b)=>kv[b]-kv[a]);
+  $('handRows').innerHTML=h.length?order.map(id=>{const c=C[id],lab=asgLabel(id,r.asg),b=r.per[id]??0;
+    return `<div class="row">${dot(c.color)}<div class="main"><div class="nm">${esc(c.name)}${id===weak&&h.length>1?'<span class="badge">DEPLOY</span>':''}</div><div class="sub">${c.core} core${b?`, ${b>0?'+':''}${b} bonus`:''}${lab?' - '+esc(lab):''}${r.ceresBanish===id?' - Ceres banish':''}</div></div><div class="pts num">${kv[id]}<small>keep value</small></div><button class="x" data-rm="${id}" aria-label="Remove ${esc(c.name)}">&times;</button></div>`}).join(''):`<div class="empty">No cards yet. Add your starting five below or from the Cards tab.</div>`;
+  // board
+  $('bLoc').innerHTML=[...LOCS,'Unknown'].map(l=>`<button data-bl="${l}" aria-pressed="${S.bLoc===l}">${l==='Unknown'?'Any':l==='Institute'?'Inst.':l}</button>`).join('');
+  const bRows=S.board.map((b,i)=>({...b,i,val:(fit[b.id]??0)+(b.loc in loc?loc[b.loc]:0)})).sort((x,y)=>y.val-x.val);
+  $('boardRows').innerHTML=S.board.length?bRows.map(b=>{const c=C[b.id];const fv=fit[b.id];
+    return `<div class="row">${dot(c.color)}<div class="main"><div class="nm">${esc(c.name)}</div><div class="sub">${c.core} core${h.length&&fv!=null?`, <span class="${b.val>=0?'pos':'neg'}">${b.val>=0?'+':''}${b.val} if you take it</span>`:''}</div></div><button class="lp" data-cyc="${b.i}">${esc(b.loc)}</button><button class="btn" data-take="${b.i}">Take</button><button class="x" data-brm="${b.i}" aria-label="Remove ${esc(c.name)} from board">&times;</button></div>`}).join(''):`<div class="empty">Add the face-up cards you can see to get exact pickup advice.</div>`;
+  // recs
+  const L=Object.entries(loc).sort((a,b)=>b[1]-a[1]);
+  $('locChips').innerHTML=L.map(([k,v],i)=>`<span class="chip"${i===0?' aria-pressed="true"':''}>${k} <b class="num" style="color:var(--gold)">+${v}</b></span>`).join('');
+  const n=h.length,R=[];
+  if(n>1){const low=h.slice().sort((a,b)=>kv[a]-kv[b]).slice(0,2);R.push(['PLAY',low.map((id,i)=>`<div>${dot(C[id].color)} ${esc(C[id].name)} <span>${i?'next':''} keeps only ${kv[id]}</span></div>`).join('')])}
+  else R.push(['PLAY','<span>Add your hand to get a pick.</span>']);
+  const grabs=bRows.filter(b=>fit[b.id]!=null).slice(0,3);
+  R.push(['GRAB',grabs.length?grabs.map(b=>`<div>${dot(C[b.id].color)} ${esc(C[b.id].name)} <span>from ${esc(b.loc)},</span> <b class="${b.val>=0?'pos':'neg'}">${b.val>=0?'+':''}${b.val}</b></div>`).join(''):`<span>${n?'Add board cards to rank what to take.':'Add your hand first.'}</span>`]);
+  const huntTop=IDS.filter(id=>fit[id]!=null&&!S.board.some(b=>b.id===id)).sort((a,b)=>fit[b]-fit[a]).slice(0,3);
+  if(n)R.push(['TARGET',huntTop.map(id=>`<div>${dot(C[id].color)} ${esc(C[id].name)} <b class="pos">+${fit[id]}</b></div>`).join('')]);
+  const neg=h.filter(id=>r.per[id]<0);if(neg.length)R.push(['FIX',neg.map(id=>`<div>${esc(C[id].name)} <b class="neg">${r.per[id]}</b> <span>${esc(C[id].bon.filter(b=>b.trim().startsWith('-')).join(' '))}</span></div>`).join('')]);
+  if(n>(st.house==='Ceres'?8:7))R.push(['LIMIT',`<div><b class="neg">-${10*(n-(st.house==='Ceres'?8:7))}</b> <span>over the hand limit, play without picking up</span></div>`]);
+  $('recs').innerHTML=R.map(([k,v])=>`<div class="rec"><b>${k}</b><div class="v">${v}</div></div>`).join('');
+  // hunt
+  const onB={};S.board.forEach(b=>onB[b.id]=b.loc);
+  const cand=IDS.filter(id=>fit[id]!=null).sort((a,b)=>fit[b]-fit[a]);
+  $('hunt').innerHTML=n?cand.slice(0,10).map(id=>{const c=C[id];return `<div class="row">${dot(c.color)}<div class="main"><div class="nm">${esc(c.name)}${onB[id]?`<span class="badge">${esc(onB[id].toUpperCase())}</span>`:''}</div><div class="sub">${c.color}, ${c.core} core. ${esc((c.bon[0]||c.dep).slice(0,90))}</div></div><div class="pts num ${fit[id]>=0?'pos':'neg'}">${fit[id]>=0?'+':''}${fit[id]}</div></div>`}).join(''):`<div class="empty">Add cards to your hand to see what to look for.</div>`;
+  const byC=COLORS.map(col=>[col,Math.max(-99,...cand.filter(id=>C[id].color===col).map(id=>fit[id]))]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+  $('huntColors').innerHTML=n?byC.slice(0,8).map(([col,v])=>`<span class="chip">${dot(col)}${col} +${v}</span>`).join(''):'';
+  // checks
+  const has=(...ids)=>ids.some(i=>h.includes(i));const T=S.table.track&&opps().length;const c=[];
+  const tg=(k,l)=>`<label class="tog"><span>${l}</span><input type="checkbox" class="sw" data-flag="${k}"${S.x.f[k]?' checked':''}></label>`;
+  const num=(k,l,v)=>`<label class="fld"><span>${l}</span><input type="number" min="0" inputmode="numeric" data-num="${k}" value="${v}"></label>`;
+  if(!T){if(has('holo-host','politician','quietus'))c.push(tg('mostInf','Most Influence (or tied)'));if(has('administrator'))c.push(tg('leastInf','Least Influence (or tied)'));if(has('diplomat'))c.push(tg('tieInf','Exact Influence tie with someone'));if(has('reporter'))c.push(tg('mostHe','Most Helium (or tied)'));if(has('quicksilver'))c.push(tg('oppMoreHe','Someone has more Helium'));if(has('vlogger','invictus'))c.push(tg('mostFl','Furthest on the Fleet track (or tied)'));if(has('invictus'))c.push(tg('oppMoreFl','Someone is ahead on the Fleet track'));
+    c.push(`<label class="fld"><span>Institute standing</span><select data-rank="1">${[1,2,3].map(v=>`<option value="${v}"${S.x.rank==v?' selected':''}>${['','1st (x4)','2nd (x2)','3rd+ (x1)'][v]}</option>`).join('')}</select></label>`)}
+  if(has('mickey-the-carver'))c.push(tg('banRed','A Red has been banished'));
+  if(has('firewall-expert'))c.push(tg('firewall','A location is empty or face-down on top'));
+  if(has('group-counselor','pathologist','researcher'))c.push(num('ban','Banished cards',S.x.ban));
+  if(has('ash-lord'))c.push(num('banBlue','Banished Blues',S.x.banBlue));
+  if(!S.board.length){if(has('developer'))c.push(num('devTop','Best top-card value on board',S.x.devTop));Object.keys(BOARD).forEach(id=>{if(h.includes(id))c.push(`<label class="fld"><span>${esc(C[id].name)}: ${BOARD[id].join(' + ')} on board</span><input type="number" min="0" inputmode="numeric" data-bc="${id}" value="${S.x.board[id]??2}"></label>`)})}
+  $('checks').innerHTML=c.length?c.join('')+(T?'<p class="note">Most/least and Institute rank come from the Table tab.</p>':''):`<p class="mute" style="margin:0;font-size:14px">${T?'Your rank and most/least checks come from the Table tab. ':''}Nothing else to set for this hand.</p>`;
+}
+
+/* ---------- table tab ---------- */
+function renderTable(){
+  const T=S.table;
+  $('houseGrid').innerHTML=HOUSES.map(h=>`<button class="hbtn" data-me="${h}" aria-pressed="${T.me===h}">${hb(h)}${h}</button>`).join('');
+  $('track').checked=T.track;
+  const act=HOUSES.filter(h=>h===T.me||(T.track&&T.p[h].on));
+  const ord=[T.me,...HOUSES.filter(h=>h!==T.me)];
+  const stp=(h,k,l)=>`<div class="st"><label>${l}</label><div class="stp"><output class="num">${k==='cards'&&h===T.me?S.hand.length:T.p[h][k]}</output><div><button data-pl="${h}" data-k="${k}" data-d="-1" aria-label="Less ${l} for ${h}">-</button><button data-pl="${h}" data-k="${k}" data-d="1" aria-label="More ${l} for ${h}">+</button></div></div></div>`;
+  $('players').innerHTML=ord.filter(h=>h===T.me||T.track).map(h=>{const p=T.p[h],me=h===T.me;
+    return `<div class="pl${me?' me':''}${!me&&!p.on?' off':''}"><div class="plh">${hb(h)}<h3>House ${h}<small>${me?'You':p.on?'Opponent':'Not playing'}</small></h3><button class="sov" data-sov="${h}" aria-pressed="${T.sov===h}">Sovereign</button>${me?'':`<input type="checkbox" class="sw" data-on="${h}"${p.on?' checked':''} aria-label="${h} is playing">`}</div>
+    <input class="pname" data-name="${h}" value="${esc(p.name)}" placeholder="${me?'Your name':'Player name'}" aria-label="Player name for House ${h}" autocomplete="off">
+    <div class="steps">${stp(h,'he','Helium')}${stp(h,'fl','Fleet')}${stp(h,'inf','Influence')}${me?`<div class="st"><label>Cards</label><div class="stp"><output class="num">${S.hand.length}</output><div><button disabled style="opacity:.3">-</button><button disabled style="opacity:.3">+</button></div></div></div>`:stp(h,'cards','Cards')}</div></div>`}).join('');
+}
+function lab(h){const n=S.table.p[h].name.trim();return n?`${n} (${h})`:h}
+function renderSummary(){
+  const T=S.table;const act=HOUSES.filter(h=>h===T.me||(T.track&&T.p[h].on));
+  $('housePill').innerHTML=`${hb(T.me)}${esc(T.p[T.me].name.trim()||'House '+T.me)}`;
+  // triggers
+  const conds=[['he','7+ Helium'],['inf','7+ Influence'],['fl','Fleet 7+']];
+  const met=conds.map(([k])=>act.filter(h=>T.p[h][k]>=7));
+  $('trig').innerHTML=conds.map(([k,l],i)=>`<div class="tcell${met[i].length?' hit':''}"><b>${l}</b><span>${met[i].length?esc(met[i].map(lab).join(', ')):'not yet'}</span></div>`).join('');
+  const two=act.filter(h=>conds.filter(([k])=>T.p[h][k]>=7).length>=2);
+  const close=act.filter(h=>!two.includes(h)&&conds.filter(([k])=>T.p[h][k]>=7).length===1&&conds.some(([k])=>T.p[h][k]===6));
+  const ended=two.length||met.every(m=>m.length);
+  const b=$('endBanner');b.className='banner'+(ended?' end':'');
+  b.textContent=ended?`Game end triggered${two.length?` by ${two.map(lab).join(', ')}`:''}. Finish the round so everyone has equal turns${act.includes('Apollo')?', then Apollo takes one last turn':''}.`:close.length?`Watch ${close.map(lab).join(', ')}: one step from meeting two triggers.`:met.filter(m=>m.length).length===2?'Two of three triggers are met across the table. The next one ends the game.':'No end in sight yet.';
+  // standings
+  const infs=[...new Set(act.map(h=>T.p[h].inf))].sort((a,b)=>b-a);
+  const vis=h=>{const p=T.p[h];const rk=p.inf===infs[0]?1:p.inf===infs[1]?2:3;return p.he*3+FLEET[p.fl]+p.inf*RATE[rk]+(T.sov===h?10:0)};
+  const sorted=act.slice().sort((a,b)=>vis(b)-vis(a));
+  $('stand').innerHTML=sorted.map(h=>`<div class="sr">${hb(h)}<span>${h===T.me?`<b>${esc(T.p[h].name.trim()||'You')}</b>`:esc(lab(h))} <span class="mute" style="font-size:13px">${T.p[h].he} He, fleet ${T.p[h].fl}, ${T.p[h].inf} Inf${T.sov===h?', Sovereign':''}</span></span><span class="num gold" style="font-size:20px">${vis(h)}</span></div>`).join('');
+}
+
+function renderAll(){renderTable();renderSummary();renderHand();if(!$('v-cards').hidden)renderCards();else cardsDirty=true}
+let cardsDirty=true;
+
+/* ---------- add search ---------- */
+function sugg(inp,box,attr,exclude){const q=$(inp).value.trim().toLowerCase();const ex=new Set(exclude());const m=q?IDS.filter(id=>C[id].name.toLowerCase().includes(q)&&!ex.has(id)).slice(0,10):[];
+  $(box).innerHTML=m.map(id=>`<button class="chip" data-${attr}="${id}">${dot(C[id].color)}${esc(C[id].name)}</button>`).join('')}
+const toggleHand=id=>{const i=S.hand.indexOf(id);if(i>=0)S.hand.splice(i,1);else{S.hand.push(id);S.board=S.board.filter(b=>b.id!==id)}changed()};
+const toggleBoard=id=>{const i=S.board.findIndex(b=>b.id===id);if(i>=0)S.board.splice(i,1);else S.board.push({id,loc:S.bLoc});changed()};
+
+/* ---------- events ---------- */
+$('q').addEventListener('input',e=>{ui.q=e.target.value;renderCards()});
+$('sort').addEventListener('change',e=>{ui.sort=e.target.value;renderCards()});
+$('colorChips').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;const c=b.dataset.c;if(c==='__clear')ui.colors.clear();else ui.colors.has(c)?ui.colors.delete(c):ui.colors.add(c);document.querySelectorAll('#colorChips [data-c]').forEach(x=>x.setAttribute('aria-pressed',ui.colors.has(x.dataset.c)));renderCards()});
+$('cardList').addEventListener('click',e=>{const a=e.target.closest('[data-hand]'),b=e.target.closest('[data-board]');if(a)toggleHand(a.dataset.hand);else if(b)toggleBoard(b.dataset.board);if(a||b)renderCards()});
+$('handRows').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b)toggleHand(b.dataset.rm)});
+$('addQ').addEventListener('input',()=>sugg('addQ','addSugg','addh',()=>S.hand));
+$('addSugg').addEventListener('click',e=>{const b=e.target.closest('[data-addh]');if(b){toggleHand(b.dataset.addh);$('addQ').value='';$('addSugg').innerHTML='';$('addQ').focus()}});
+$('boardQ').addEventListener('input',()=>sugg('boardQ','boardSugg','addb',()=>[...S.hand,...S.board.map(b=>b.id)]));
+$('boardSugg').addEventListener('click',e=>{const b=e.target.closest('[data-addb]');if(b){toggleBoard(b.dataset.addb);$('boardQ').value='';$('boardSugg').innerHTML='';$('boardQ').focus()}});
+$('bLoc').addEventListener('click',e=>{const b=e.target.closest('[data-bl]');if(b){S.bLoc=b.dataset.bl;save();document.querySelectorAll('#bLoc button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.bl===S.bLoc))}});
+$('boardRows').addEventListener('click',e=>{const cy=e.target.closest('[data-cyc]'),tk=e.target.closest('[data-take]'),rm=e.target.closest('[data-brm]');
+  if(cy){const b=S.board[+cy.dataset.cyc];const all=[...LOCS,'Unknown'];b.loc=all[(all.indexOf(b.loc)+1)%all.length];changed()}
+  else if(tk){const b=S.board.splice(+tk.dataset.take,1)[0];S.hand.push(b.id);changed()}
+  else if(rm){S.board.splice(+rm.dataset.brm,1);changed()}});
+$('checks').addEventListener('change',e=>{const t=e.target;if(t.dataset.flag)S.x.f[t.dataset.flag]=t.checked;else if(t.dataset.num)S.x[t.dataset.num]=Math.max(0,+t.value||0);else if(t.dataset.bc)S.x.board[t.dataset.bc]=Math.max(0,+t.value||0);else if(t.dataset.rank)S.x.rank=+t.value;else return;changed()});
+$('houseGrid').addEventListener('click',e=>{const b=e.target.closest('[data-me]');if(b){S.table.me=b.dataset.me;S.table.p[S.table.me].on=true;changed()}});
+$('housePill').addEventListener('click',()=>show('table'));
+$('track').addEventListener('change',e=>{S.table.track=e.target.checked;changed()});
+const LIM={he:[0,60],fl:[0,10],inf:[0,10],cards:[0,15]};
+$('players').addEventListener('click',e=>{const s=e.target.closest('[data-pl]'),sv=e.target.closest('[data-sov]');
+  if(s){const p=S.table.p[s.dataset.pl],k=s.dataset.k,[lo,hi]=LIM[k];p[k]=Math.min(hi,Math.max(lo,p[k]+ +s.dataset.d));changed()}
+  else if(sv){const h=sv.dataset.sov;S.table.sov=S.table.sov===h?null:h;changed()}});
+$('players').addEventListener('input',e=>{const t=e.target;if(t.dataset.name){S.table.p[t.dataset.name].name=t.value.slice(0,24);save();renderSummary()}});
+$('players').addEventListener('change',e=>{const t=e.target;if(t.dataset.on){S.table.p[t.dataset.on].on=t.checked;if(!t.checked&&S.table.sov===t.dataset.on)S.table.sov=null;changed()}});
+const TABS=['cards','hand','table','settings'];
+const toast=m=>{const el=$('toast');el.textContent=m;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),1800)};
+const ACT={
+  newgame:()=>{S.hand=[];S.board=[];S.table.sov=null;HOUSES.forEach(h=>Object.assign(S.table.p[h],{he:0,fl:0,inf:0,cards:5}));S.x=structuredClone(DEF.x);return 'New game ready'},
+  hand:()=>{S.hand=[];return 'Hand cleared'},
+  board:()=>{S.board=[];return 'Board cleared'},
+  all:()=>{S=structuredClone(DEF);return 'Everything reset'}
+};
+let armed=null;
+$('v-settings').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;
+  if(armed!==b){document.querySelectorAll('[data-act].arm').forEach(x=>{x.classList.remove('arm');x.textContent=x.dataset.label});b.dataset.label=b.dataset.label||b.textContent;b.classList.add('arm');b.textContent='Tap to confirm';armed=b;clearTimeout(b.t);b.t=setTimeout(()=>{b.classList.remove('arm');b.textContent=b.dataset.label;if(armed===b)armed=null},3500);return}
+  clearTimeout(b.t);b.classList.remove('arm');b.textContent=b.dataset.label;armed=null;
+  const msg=ACT[b.dataset.act]();cardsDirty=true;changed();toast(msg)});
+function show(tab){TABS.forEach(t=>{$('t-'+t).setAttribute('aria-selected',t===tab);$('v-'+t).hidden=t!==tab});if(tab==='cards'&&cardsDirty){renderCards();cardsDirty=false}try{localStorage.setItem('rr-helper-tab',tab)}catch(e){}window.scrollTo(0,0)}
+TABS.forEach(t=>$('t-'+t).addEventListener('click',()=>show(t)));
+
+renderTable();renderSummary();renderHand();
+let last='cards';try{last=localStorage.getItem('rr-helper-tab')||'cards'}catch(e){}
+show(TABS.includes(last)?last:'cards');if(last!=='cards')cardsDirty=true;
+}
+</script>
+</body>
+</html>
