@@ -162,8 +162,8 @@ select{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radi
         <div class="parts" id="parts"></div>
       </div>
       <div class="panel move"><h2>Your move</h2><div id="move"></div></div>
-      <div class="panel"><h2>Recs</h2><div id="recs"></div><p class="note" style="margin:12px 0 6px">Location bonus value for you</p><div class="scrollx" id="locChips"></div></div>
-      <div class="panel"><h2>Max your hand</h2><div id="maxi"></div></div>
+      <div class="panel"><h2>Board picks</h2><div id="recs"></div><p class="note" style="margin:12px 0 6px">Location bonus value for you</p><div class="scrollx" id="locChips"></div></div>
+      <div class="panel"><h2>Max your hand</h2><div id="maxi"></div><div id="huntWrap"><h3 style="font-size:16px;color:var(--gold);margin:18px 0 8px">Cards to hunt for</h3><div class="scrollx" id="huntColors"></div><div id="hunt"></div><p class="note" id="huntNote"></p></div></div>
       <div class="panel">
         <h2>Your hand <small id="handSize"></small></h2>
         <div id="handRows"></div>
@@ -185,8 +185,7 @@ select{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radi
       </div>
     </div>
     <div class="stack">
-            <div class="panel"><h2>Cards to hunt for</h2><div class="scrollx" id="huntColors"></div><div id="hunt"></div><p class="note" id="huntNote"></p></div>
-            <details class="panel" id="checksWrap"><summary style="font:700 17px Cinzel,serif;color:var(--gold);min-height:32px;cursor:pointer">Scoring inputs <small style="font:500 13px Inter,sans-serif;color:var(--mute)">only what your hand needs</small></summary><div id="checks" style="margin-top:8px"></div></details>
+                  <details class="panel" id="checksWrap"><summary style="font:700 17px Cinzel,serif;color:var(--gold);min-height:32px;cursor:pointer">Scoring inputs <small style="font:500 13px Inter,sans-serif;color:var(--mute)">only what your hand needs</small></summary><div id="checks" style="margin-top:8px"></div></details>
     </div>
   </div>
 </section>
@@ -545,14 +544,10 @@ function renderHand(){
   $('move').innerHTML=mv;
   // recs
   const R=[];
-  const wantB=want.filter(w=>w.v>=10);if(n&&wantB.length)R.push(['THEMES',wantB.slice(0,4).map(w=>`<div>${dot(w.c)} Any ${w.c} <b class="pos">+${w.v}</b> <span>bonus for ${w.who.map(nm).join(', ')}</span></div>`).join('')]);
-  const named=[...new Set(h.flatMap(k=>(REFS[k]||[]).map(x=>[x,k])).filter(([x])=>!h.includes(x)&&fit[x]>0).map(([x])=>x))];
-  if(named.length)R.push(['NAMES',named.sort((a,b)=>fit[b]-fit[a]).slice(0,4).map(x=>`<div>${D(x)} ${nm(x)} <b class="pos">${sign(fit[x])}</b> <span>wanted by ${h.filter(k=>(REFS[k]||[]).includes(x)).map(nm).join(', ')}</span></div>`).join('')]);
-  if(n)R.push(['TARGET',pos.length?pos.slice(0,3).map(id=>`<div>${D(id)} ${nm(id)} <b class="pos">${sign(fit[id])}</b>${onB[id]?` <span>on ${esc(onB[id])}</span>`:''}</div>`).join(''):`<span>No single card beats your hand right now.</span>`]);
   const grabs=S.board.map(b=>({...b,val:(fit[b.id]??-99)+(b.loc in loc?loc[b.loc]:0)})).filter(b=>fit[b.id]>0).sort((x,y)=>y.val-x.val).slice(0,3);
   if(S.board.length)R.push(['GRAB',grabs.length?grabs.map(b=>`<div>${D(b.id)} ${nm(b.id)} <span>from ${esc(b.loc)},</span> <b class="pos">${sign(b.val)}</b></div>`).join(''):`<span>Nothing on the board helps you. Scout.</span>`]);
   const neg=h.filter(id=>r.per[id]<0);if(neg.length)R.push(['FIX',neg.map(id=>`<div>${nm(id)} <b class="neg">${r.per[id]}</b> <span>${esc(C[id].bon.filter(b=>b.trim().startsWith('-')).join(' '))}</span></div>`).join('')]);
-  $('recs').innerHTML=R.length?R.map(([k,v])=>`<div class="rec"><b>${k}</b><div class="v">${v}</div></div>`).join(''):`<div class="empty">Add cards to your hand to get recs.</div>`;
+  $('recs').innerHTML=R.length?R.map(([k,v])=>`<div class="rec"><b>${k}</b><div class="v">${v}</div></div>`).join(''):`<p class="mute" style="margin:0;font-size:14px">${n?'Add the cards you see on the board below to get exact grabs.':'Add your hand first.'}</p>`;
   // max your hand
   const M=[];const hh=h.filter(x=>x!==r.ceresBanish);
   const wild=[...Object.keys(r.asg.g),...Object.keys(r.asg.o)];
@@ -572,7 +567,8 @@ function renderHand(){
   if(r.ceresBanish)M.push(`<div class="mx"><span class="k">CERES</span>Banish ${nm(r.ceresBanish)} at the end. That's your least valuable card.</div>`);
   $('maxi').innerHTML=M.length?M.join(''):`<div class="empty">${n?'No combos yet. Your Themes and Targets show what would start one.':'Add cards to see how to max them.'}</div>`;
   // hunt
-  $('hunt').innerHTML=!n?`<div class="empty">Add cards to your hand to see what to look for.</div>`:pos.length?pos.slice(0,10).map(id=>`<div class="row">${D(id)}<div class="main"><div class="nm">${nm(id)}${onB[id]?`<span class="badge">${esc(onB[id].toUpperCase())}</span>`:''}</div><div class="sub">${esc(why1(id))}</div></div><div class="pts num pos">${sign(fit[id])}</div></div>`).join(''):`<div class="empty">No card would add points right now. Your hand is in good shape.</div>`;
+  $('hunt').innerHTML=!n?`<div class="empty">Add cards to your hand to see what to look for.</div>`:pos.length?pos.slice(0,10).map(id=>`<div class="row">${D(id)}<div class="main"><div class="nm">${nm(id)}${onB[id]?`<span class="badge">${esc(onB[id].toUpperCase())}</span>`:''}</div><div class="sub">${esc(why1(id))}${h.some(k=>(REFS[k]||[]).includes(id))?`. <span class="pos">Named by ${h.filter(k=>(REFS[k]||[]).includes(id)).map(nm).join(', ')}</span>`:''}</div></div><div class="pts num pos">${sign(fit[id])}</div></div>`).join(''):`<div class="empty">No card would add points right now. Your hand is in good shape.</div>`;
+  $('huntWrap').hidden=!n;
   $('huntColors').innerHTML=want.filter(w=>w.v>=10).slice(0,6).map(w=>`<span class="chip">${dot(w.c)}Any ${w.c} +${w.v}</span>`).join('');
   $('huntNote').textContent=mode==='add'?`Points each card adds to your final score. You're at ${n} of ${target}, so cards add on top.`:weak?`Net change if you take the card and deploy ${C[weak].name}, your weakest. Only cards that gain you points are shown.`:'';
   // checks
