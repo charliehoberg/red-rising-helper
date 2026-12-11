@@ -23,6 +23,7 @@
    LAYOUT: iOS first - large title, glass header, bottom tab bar with safe areas, one column; two columns past 900px. */
 :root{color-scheme:dark;--bg:#0b0808;--glass:rgba(32,24,24,.72);--panel:#171112;--panel2:#211919;--ink:#f1e9e4;--mute:#a3948f;--line:rgba(226,184,74,.16);--red:#c4271d;--redt:#ff7b70;--gold:#e2b84a;--good:#74d99f;--bad:#ff8a80;--sa-t:env(safe-area-inset-top);--sa-b:env(safe-area-inset-bottom)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 html{background:var(--bg)}
 body{margin:0;background:radial-gradient(120% 60% at 50% -10%,rgba(196,39,29,.28),transparent 60%),radial-gradient(80% 40% at 100% 0,rgba(226,184,74,.08),transparent 60%),var(--bg);background-attachment:fixed;color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;min-height:100vh}
 h1,h2,h3{font-family:Cinzel,Georgia,serif;margin:0;line-height:1.1;text-wrap:balance}
@@ -225,6 +226,40 @@ select{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radi
   </div>
 </section>
 <style>
+.rsearch{position:sticky;top:calc(var(--sa-t) + 59px);z-index:6;margin:-14px -16px 12px;padding:12px 16px 10px;background:rgba(11,8,8,.86);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+.rsearch .seg{margin-top:10px}
+.quick{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-top:10px}
+.quick::-webkit-scrollbar{display:none}
+.rb{border:1px solid var(--line);border-radius:16px;background:var(--panel);margin-bottom:10px;overflow:hidden}
+.rb>summary{list-style:none;display:flex;flex-direction:column;gap:2px;padding:14px 44px 14px 16px;position:relative;cursor:pointer;min-height:44px}
+.rb>summary::-webkit-details-marker{display:none}
+.rb>summary::after{content:"";position:absolute;right:18px;top:22px;width:9px;height:9px;border-right:2px solid var(--gold);border-bottom:2px solid var(--gold);transform:rotate(45deg);transition:transform .2s}
+.rb[open]>summary::after{transform:rotate(-135deg);top:26px}
+.rt{font:700 17px Cinzel,serif;color:var(--ink);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rs{font-size:14px;color:var(--mute);line-height:1.4}
+.rbody{padding:0 16px 14px}
+.rbody ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;font-size:15px;line-height:1.5}
+.rbody b{color:var(--gold);font-weight:600}
+.hr{font:700 10.5px Rajdhani,sans-serif;letter-spacing:.06em;padding:2px 7px;border-radius:6px;background:rgba(196,39,29,.3);color:var(--redt)}
+.src{font:700 10.5px Rajdhani,sans-serif;letter-spacing:.06em;padding:2px 7px;border-radius:6px;background:rgba(226,184,74,.14);color:var(--gold)}
+.src.house{background:rgba(196,39,29,.3);color:var(--redt)}
+.src.call{background:rgba(255,255,255,.1);color:var(--ink)}
+.faq .rt{font:600 16px Inter,sans-serif;line-height:1.35}
+.faq .rbody p{margin:0;font-size:15px;line-height:1.5}
+mark{background:rgba(226,184,74,.32);color:#fff;border-radius:3px;padding:0 1px}
+.rgroup{font:700 13px Rajdhani,sans-serif;letter-spacing:.06em;color:var(--mute);margin:16px 2px 8px}
+.rcards{display:flex;flex-wrap:wrap;gap:6px}
+</style>
+<section class="view" id="v-rules" hidden>
+  <div class="rsearch">
+    <input class="search" id="rq" type="search" placeholder="Search rules: sov, steal, end game, orange..." aria-label="Search the rules" autocomplete="off">
+    <div class="quick" id="rquick"></div>
+    <div class="seg" id="rseg"><button data-rv="book" aria-pressed="true">Rulebook</button><button data-rv="faq" aria-pressed="false">FAQ</button></div>
+  </div>
+  <div id="rout"></div>
+</section>
+
+<style>
 .set{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.06)}
 .set:last-child{border-bottom:0}
 .set div{flex:1}
@@ -266,6 +301,7 @@ select{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radi
   <button class="tb" id="t-cards" role="tab" aria-selected="true" aria-controls="v-cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="7" y="3" width="13" height="17" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h10"/></svg>Cards</button>
   <button class="tb" id="t-hand" role="tab" aria-selected="false" aria-controls="v-hand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="9" height="13" rx="1.6" transform="rotate(-14 7.5 12.5)"/><rect x="12" y="6" width="9" height="13" rx="1.6" transform="rotate(14 16.5 12.5)"/><rect x="7.5" y="4" width="9" height="14" rx="1.6"/></svg>Hand<b id="handCount">0</b></button>
   <button class="tb" id="t-table" role="tab" aria-selected="false" aria-controls="v-table"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="10.5" ry="3.6" transform="rotate(-20 12 12)"/></svg>Table</button>
+  <button class="tb" id="t-rules" role="tab" aria-selected="false" aria-controls="v-rules"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M9 8h7M9 11.5h5"/></svg>Rules</button>
   <button class="tb" id="t-settings" role="tab" aria-selected="false" aria-controls="v-settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Settings</button>
 </nav>
 
@@ -558,7 +594,190 @@ $('players').addEventListener('click',e=>{const s=e.target.closest('[data-pl]'),
   else if(sv){const h=sv.dataset.sov;S.table.sov=S.table.sov===h?null:h;changed()}});
 $('players').addEventListener('input',e=>{const t=e.target;if(t.dataset.name){S.table.p[t.dataset.name].name=t.value.slice(0,24);save();renderSummary()}});
 $('players').addEventListener('change',e=>{const t=e.target;if(t.dataset.on){S.table.p[t.dataset.on].on=t.checked;if(!t.checked&&S.table.sov===t.dataset.on)S.table.sov=null;changed()}});
-const TABS=['cards','hand','table','settings'];
+/* ---------- rules tab ---------- */
+const RB=[
+{t:`The game in 30 seconds`,s:`Build the best hand you can hold at 7 cards. Tracks and the Sovereign add on top.`,k:`overview summary basics goal how to play`,b:[
+`Each turn you either **Lead** (play a card from your hand to a location, then take a card) or **Scout** (flip the deck's top card onto a location and leave your hand alone).`,
+`Taking from or Scouting a location earns its bonus: fleet (Jupiter), Helium (Mars), the Sovereign (Luna) or Influence (Institute).`,
+`The game ends once one player hits two of the three thresholds (7 Helium, 7 Influence, fleet 7) or all three are hit across the table. Then the round finishes.`,
+`Final score: cards in hand (core values plus bonuses), Helium, fleet, Influence and the Sovereign, minus 10 for every card past 7.`]},
+{t:`Setup`,s:`2 cards on each location, 5 cards per player, random houses, Apollo first.`,k:`setup start deal begin prepare first player 2p two player neutral`,b:[
+`Shuffle all 112 character cards into a face-down deck on the board. The Rising die goes next to it.`,
+`Deal 2 cards face up to each location (Jupiter, Mars, Luna, Institute), overlapped so the lower card still shows its name, color and core value.`,
+`Each player draws 5 cards (Ceres draws 6) and takes a random house tile, plus that house's reference card, fleet ship and 10 Influence tokens.`,
+`Ships start on 0. Helium goes in a supply under the deck. The Sovereign token starts beside the board, owned by no one.`,
+`**Apollo goes first.** With no Apollo, pick a random first player.`,
+`**2 players only:** put 3 Influence from an unused house on the Institute as a neutral player for Influence scoring.`,
+`Anyone can look through any location's stack at any time, as long as the order stays the same.`]},
+{t:`Start of your turn`,hr:1,s:`Roll the die. If you're holding the Sovereign, use your house ability.`,k:`start turn begin roll die sovereign house ability every turn retain keep hold`,b:[
+`**Roll the Rising die** and take that bonus. Everyone does this at the start of every turn.`,
+`**Holding the Sovereign?** Use your house ability. You get it every turn you keep the token, not just the turn you gained it.`,
+`It fires once from holding the token, even if your start-of-turn roll was also the Sovereign face.`,
+`Then take your action: **Lead** or **Scout**.`]},
+{t:`Lead`,s:`Deploy a card, then take the top card of a different location, or the deck.`,k:`lead deploy play take gain action`,b:[
+`**1. Deploy:** play any card from your hand face up on top of any location and resolve its deploy ability. "You may" abilities are optional. If an ability can't be done, ignore it and still deploy.`,
+`**2. Take one:** the top card of a location you did **not** deploy to this turn, plus that location's bonus. Or take the top card of the deck and roll the die for your bonus.`,
+`Drawing from the deck gives you that roll on top of your start-of-turn roll, so you roll twice that turn.`,
+`A normal Lead keeps your hand the same size. Only card abilities grow it.`,
+`With an empty hand you can still Lead: skip the deploy and just take.`]},
+{t:`Scout`,s:`Flip the top deck card onto a location and take that bonus. Your hand stays the same.`,k:`scout place flip bonus action`,b:[
+`Reveal the top card of the deck and **place** it (not deploy, so no ability) on any location, then take that location's bonus.`,
+`Best when your hand is set and nothing on the board beats your weakest card. It's also a way to bury a card someone else wants.`,
+`You can't Scout once the deck is empty.`]},
+{t:`Locations and bonuses`,s:`Jupiter gives fleet, Mars gives Helium, Luna gives the Sovereign, the Institute gives Influence.`,k:`location bonus jupiter mars luna institute`,b:[
+`**Jupiter:** move your ship 1 space up the Fleet track (max 10).`,
+`**Mars:** gain 1 Helium. There's no limit; use a substitute if the supply runs out.`,
+`**Luna:** take the Sovereign token (or keep it) and use your house ability, even if you already held it.`,
+`**Institute:** place 1 of your Influence on the Institute (max 10).`,
+`Bonuses only come from taking a card in a Lead or placing one with Scout. A card ability that says "gain the top card of Luna" gives no bonus.`]},
+{t:`The Rising die`,hr:1,s:`6 faces: the 4 location bonuses, Banish and the Eye.`,k:`die dice roll rising faces banish eye`,b:[
+`**Helium, Fleet, Influence, Sovereign:** work like the matching location bonus. The Sovereign face triggers your house ability.`,
+`**Banish (X):** banish the top card of any location.`,
+`**Eye:** reveal the top deck card and place it (not deploy) on any location.`,
+`**When you roll:** at the start of every turn (house rule), after a Lead that draws from the deck, and whenever a house or card says to (like Minerva).`]},
+{t:`The Sovereign`,hr:1,s:`Gaining it uses your house ability, and so does holding it every turn. 10 points and the tiebreaker.`,k:`sovereign token crown luna retain keep hold house ability tiebreaker`,b:[
+`Gain it from Luna, the die's Sovereign face, or a card. Take the token first, then use your house ability. This works even if you already held it.`,
+`**House rule:** every turn you start holding it, you use your house ability again (once per turn).`,
+`Worth **10 points** at game end, and the holder wins ties for first.`,
+`**Justice** and **Martyr** can be revealed to stop someone taking it from you. If you're blocked, you don't get the token and your house ability doesn't trigger.`]},
+{t:`Houses`,s:`Six houses, each with an ability that fires off the Sovereign.`,k:`house houses apollo ceres diana jupiter mars minerva ability faction`,b:[
+`**Apollo:** takes the first and last turns. Ability: reveal the top deck card and place it on any location.`,
+`**Ceres:** starts with 6 cards. Ability: banish any 1 card from a location. At game end, before scoring, banishes 1 card from hand.`,
+`**Diana:** ability: place 1 Influence on the Institute.`,
+`**Jupiter:** ability: move up 1 on the Fleet track.`,
+`**Mars:** ability: gain 1 Helium.`,
+`**Minerva:** ability: roll the die and take that bonus. On the Sovereign face, pick any other face instead.`,
+`Abilities fire when you gain the Sovereign, and (house rule) every turn you hold it.`]},
+{t:`Reading a card`,s:`Core value, deploy, block, end-of-game and bonus lines.`,k:`card anatomy core value deploy block end game bonus laurel shield colors caste`,b:[
+`**Core value** (top left) is what the card is worth in your hand at the end.`,
+`**Deploy** triggers when you play it in a Lead. **Block** (shield) is revealed from your hand to stop an opponent. **End of game** abilities resolve before scoring.`,
+`**Bonus lines** score at the end. "For each X" scores per matching card in your hand. "If with X" or "if with no X" scores once.`,
+`"On all locations" counts cards on the board, not in your hand. "Banished cards" counts the whole shared banish pile.`,
+`14 colors with 7 cards each, except Gold, which has 21.`]},
+{t:`Gray and Orange cards`,hr:1,s:`Gray adds a color. Orange copies a name, and at your table, that character's color too.`,k:`gray grey orange wild wildcard name rename copy color`,b:[
+`**Gray:** at game end, can count as any one other color as well as Gray. Each Gray picks its own color.`,
+`**Orange (house rule):** at game end, can take the name of any specific character **and that character's color**. It keeps its own core value and abilities.`,
+`An Orange's own "if with" bonuses only count your other cards, so it can't satisfy its own condition.`,
+`Copying a name you already hold doesn't make that name score twice.`]},
+{t:`Key terms`,s:`Deploy vs place, banish, reveal, steal, block.`,k:`glossary terms deploy place move banish reveal steal block definition`,b:[
+`**Deploy:** play from your hand to a location and trigger the ability. **Place:** put a card on a location with no ability. **Moving** a card is never a deploy.`,
+`**Banish:** send a card to the shared, face-up banish pile beside the board. Some cards can take cards back out of it.`,
+`**Reveal:** show a card to everyone. It goes back where it was unless the card says otherwise.`,
+`**Steal:** take a card from an opponent's hand. They choose which card.`,
+`**Block:** optional. Reveal a block card when someone tries to steal from you, banish your card or take your Sovereign.`]},
+{t:`Card ability fine print`,s:`"End your turn", moved cards, chained deploys and other wording.`,k:`end your turn move another location chain trade once odd even wording`,b:[
+`**"End your turn":** skip the take step of your Lead, so you get no card and no bonus.`,
+`A card that moves itself still counts as deployed to the location you played it on.`,
+`**"Another location"** means any location except the one you deployed to.`,
+`If an ability makes you deploy another card, deploy it anywhere and resolve it. You still get only one take step.`,
+`Trade abilities (like Sponsor or Stock Broker) work once per turn.`,
+`0 counts as even.`]},
+{t:`End of the game`,s:`It ends after one player hits two triggers, or all three are hit across the table. Then finish the round.`,k:`end game trigger finish over last turn seven 7 helium influence fleet`,b:[
+`**Triggers:** 7+ Helium, 7+ Influence on the Institute, or fleet on 7+.`,
+`It ends once **one player** has hit **two** triggers, or all **three** have been hit by any mix of players.`,
+`Keep playing until everyone has had the same number of turns. Apollo then takes one extra final turn.`,
+`Who triggers the end doesn't matter. Turn order does.`]},
+{t:`Scoring`,s:`Cards, Helium x3, fleet, Influence and 10 for the Sovereign, minus 10 per card over 7.`,k:`score scoring points vp total tie winner influence majority fleet track helium penalty`,b:[
+`Resolve end-of-game abilities first, starting with the first player and going clockwise. Ceres banishes after that, before scoring.`,
+`**Cards:** core values plus or minus bonus lines.`,
+`**Helium:** 3 points each.`,
+`**Fleet:** spaces 0 to 10 score 0, 1, 3, 6, 10, 15, 21, 28, 34, 39, 43.`,
+`**Influence:** most on the Institute scores 4 per token, second most 2 each, everyone else 1 each. Tied players share the rate.`,
+`**Sovereign:** 10.`,
+`**Hand size:** lose 10 for each card past your 7th.`,
+`**Ties:** the tied player holding the Sovereign wins. If none of them has it, they share the win.`]},
+{t:`Optional: official multiplayer variant`,s:`Stonemaier's fix so hand attacks can't cripple someone. Decide before you start.`,k:`variant multiplayer steal banish hand attack aja antonia arlus karnus roque tactus protect`,b:[
+`When a card would banish or steal from an opponent's hand, you can only target players holding more cards than they started with (5, or 6 for Ceres).`,
+`You can still deploy the card. That part of its ability just does nothing if no one qualifies.`,
+`Applies to Aja, Antonia, Arlus, Karnus, Roque and Tactus.`]}
+];
+const FAQ=[
+['house',`If I'm holding the Sovereign at the start of my turn, do I get my house ability?`,`Yes. You get it every turn you keep the token, once per turn, even if you also roll the Sovereign face.`,`retain keep hold every turn`],
+['house',`Does everyone roll the die every turn?`,`Yes, at the start of every turn. A Lead that draws from the deck still gets its own roll, so you roll twice that turn.`,`dice roll start`],
+['house',`If I name an Orange after a Gold character, does it count as a Gold?`,`Yes. It takes the name and the color, but keeps its own core value and abilities. Its own "if with" bonuses still only count your other cards.`,`orange rename color gold wild`],
+['book',`I already have the Sovereign and I take from Luna. Does my house ability go off again?`,`Yes. Gaining or keeping the token through Luna, the die or a card always fires it.`,`luna sovereign retake`],
+['official',`If Martyr or Justice blocks me from taking the Sovereign, do I still get my house ability?`,`No. You didn't gain the token, so nothing fires.`,`block sovereign martyr justice`],
+['official',`Can a Gray card count for two colors on cards like Mustang or Mess Hall Cook?`,`Yes. A Gray declared as Blue, say, counts as both Gray and Blue, so those cards score it for both.`,`gray grey wild mustang mess hall cook`],
+['official',`Do only Gray and Orange cards have end-game abilities?`,`No. Gray and Orange are the only ones that change names or colors, but cards like Hacker, Banker and Surgeon also do something at game end.`,`end of game ability`],
+['official',`When does Ceres banish a card from hand at the end?`,`After all end-of-game abilities and before scoring.`,`ceres end banish timing`],
+['call',`Can Ceres's ability banish any card from a location, or only the top one?`,`The card says any 1 card from a location of your choice. Players read this both ways, so settle it before you start.`,`ceres banish location top`],
+['official',`If Apollo triggers the end, does the game stop right away?`,`No. Everyone else finishes the round, then Apollo takes one extra final turn.`,`apollo end last turn`],
+['official',`Can you Scout when the deck is empty?`,`No. Scouting needs a card from the deck.`,`scout empty deck`],
+['book',`What happens when the deck runs out?`,`It's gone. Nobody can draw from it on a Lead or Scout anymore.`,`empty deck runs out draw`],
+['book',`Can I take a card from the location I just deployed to?`,`No. Take from a different location or from the deck.`,`same location take deploy`],
+['book',`If a card says "gain the top card of Mars," do I also get Helium?`,`No. Location bonuses only come from the take step of a Lead or from Scouting.`,`gain bonus ability location`],
+['book',`Is there a hand limit during the game?`,`No. Hold as many cards as you want, but each card past 7 costs 10 points at the end. Ceres can hold 8, since it banishes one before scoring.`,`hand limit seven penalty 7 8`],
+['book',`How do Influence ties work?`,`Tied players score at the same rate. If two players tie for most with 10 each, both score 40, and the next player down counts as second (x2).`,`influence tie institute majority`],
+['book',`Who wins a tie for first?`,`The tied player holding the Sovereign. If none of them has it, they share the win.`,`tie winner tiebreaker sovereign`],
+['official',`Does Codebreaker count "The" at the start of names?`,`Yes. It checks the literal first letter, so The Howlers starts with T.`,`codebreaker the letter`],
+['official',`Firewall Expert says "each location." Is that right?`,`No, it's a misprint. It should say "each other location."`,`firewall expert errata misprint`],
+['official',`Do Martyr and Justice work differently? What about Aja and Mustang?`,`No. Each pair does the same thing, just worded differently.`,`martyr justice aja mustang same`],
+['book',`Do I lose my card when I block with it?`,`Blocking is optional, and the card goes back to your hand. Martyr and Justice are the exception: their text banishes them.`,`block shield howlers judge pax lose`],
+['book',`What does "end your turn" actually skip?`,`The take step of your Lead, so you get no card and no location bonus.`,`end your turn skip`],
+['book',`Can I Lead with an empty hand?`,`Yes. Skip the deploy and just take a card.`,`empty hand lead`],
+['book',`Is 0 odd or even?`,`Even.`,`zero odd even musician zanzibar`],
+['book',`Can I look at the buried cards on a location?`,`Yes, any time, as long as you keep them in order.`,`look stack buried location`],
+['book',`Can two Oranges copy the same name?`,`They can, but the same name never scores twice.`,`orange duplicate same name`],
+['book',`If a card moves itself after I deploy it, where was it deployed?`,`Where you first played it, so you still can't take from that location this turn.`,`move moved deploy location`],
+['official',`What is the official multiplayer variant?`,`Hand-attack cards (Aja, Antonia, Arlus, Karnus, Roque, Tactus) can only target players holding more than their starting hand. Your table decides whether to use it.`,`variant multiplayer steal banish hand attack`],
+['official',`Isn't Helium weaker than fleet and Influence?`,`The designers say Helium's value is being a steady 3 points with no cap, and some cards let you spend it. Fleet and Influence swing more and cap at 10.`,`helium weak balance value`]
+];
+const SRC={house:['HOUSE RULE','house'],book:['RULEBOOK',''],official:['OFFICIAL FAQ',''],call:['TABLE CALL','call']};
+const GROUPS=[
+['sovereign','sov','token','crown','leader','luna'],['helium','he','gas','gem','gems','mars'],['fleet','ship','ships','jupiter','track'],
+['influence','inf','cube','cubes','institute','majority'],['banish','banished','remove','discard','kill','pile'],['steal','stealing','swipe','thief'],
+['block','blocking','shield','defend','protect','justice','martyr','howlers'],['end','ending','trigger','triggers','finish','over','last'],
+['score','scoring','points','vp','win','winner','tally','total'],['limit','seven','penalty','max'],['gray','grey','wild','wildcard'],
+['orange','rename','copy','wild','wildcard'],['die','dice','roll','rolling','rising'],['scout','scouting'],['lead','deploy','play','playing'],
+['tie','ties','tied','tiebreak','tiebreaker'],['house','houses','ability','faction'],['setup','start','deal','begin','first'],
+['two','2p','neutral','duel'],['deck','draw','empty'],['retain','keep','hold','holding','every']
+];
+const STOP=new Set('a an the of to and or is are do does did can i my me you your it in on at for with how what when who if be where which this that there get got does any'.split(' '));
+const norm=s=>' '+s.toLowerCase().replace(/[^a-z0-9]+/g,' ')+' ';
+function expand(q){const s=q.length>3&&q.endsWith('s')?q.slice(0,-1):q;const alts=new Set([q,s]);
+  GROUPS.forEach(g=>{if(g.some(w=>w===q||w===s||(q.length>=3&&w.startsWith(q))))g.forEach(w=>alts.add(w))});return [...alts]}
+const RIDX=[...RB.map((r,i)=>({kind:'book',i,title:norm(r.t),sum:norm(r.s),key:norm(r.k||''),body:norm(r.b.join(' '))})),
+  ...FAQ.map((f,i)=>({kind:'faq',i,title:norm(f[1]),sum:' ',key:norm(f[3]+' '+SRC[f[0]][0]),body:norm(f[2])}))];
+function rsearch(q){
+  const toks=q.toLowerCase().replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(t=>t&&!STOP.has(t));
+  if(!toks.length)return null;
+  const ex=toks.map(expand);const phrase=' '+toks.join(' ')+' ';
+  const hit=(txt,alts)=>alts.some(a=>txt.includes(' '+a));
+  const run=all=>RIDX.map(d=>{let sc=0,m=0;ex.forEach((alts,j)=>{const own=[toks[j]];let s=0;
+      if(hit(d.title,alts))s+=4;if(hit(d.sum,alts))s+=2;if(hit(d.key,alts))s+=2;if(hit(d.body,alts))s+=1;if(s&&hit(d.title+d.sum+d.body,own))s+=1;if(s)m++;sc+=s});
+    if(d.title.includes(phrase))sc+=6;
+    return {d,sc,m}}).filter(x=>all?x.m===ex.length:x.m>0).sort((a,b)=>b.m-a.m||b.sc-a.sc);
+  let res=run(true),loose=false;if(!res.length){res=run(false);loose=true}
+  const cards=IDS.filter(id=>{const c=C[id];const t=norm([c.name,c.color,c.dep,c.blk,c.end,...c.bon].join(' '));return ex.every(alts=>hit(t,alts))}).slice(0,12);
+  return {res,loose,cards,alts:[...new Set(ex.flat())].filter(a=>a.length>2)};
+}
+function fmt(s,alts){let h=esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+  if(!alts||!alts.length)return h;
+  const re=new RegExp('\\b('+alts.map(a=>a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).sort((a,b)=>b.length-a.length).join('|')+')\\w*','gi');
+  return h.split(/(<[^>]+>)/).map(p=>p.startsWith('<')?p:p.replace(re,'<mark>$&</mark>')).join('')}
+function rbHTML(r,open,alts){return `<details class="rb"${open?' open':''}><summary><span class="rt">${fmt(r.t,alts)}${r.hr?'<span class="hr">HOUSE RULE</span>':''}</span><span class="rs">${fmt(r.s,alts)}</span></summary><div class="rbody"><ul>${r.b.map(x=>`<li>${fmt(x,alts)}</li>`).join('')}</ul></div></details>`}
+function faqHTML(f,open,alts){const [lab,cls]=SRC[f[0]];return `<details class="rb faq"${open?' open':''}><summary><span class="rt">${fmt(f[1],alts)}</span><span><span class="src ${cls}">${lab}</span></span></summary><div class="rbody"><p>${fmt(f[2],alts)}</p></div></details>`}
+const RQUICK=['Sovereign','End game','Scoring','Orange','Banish','Block','Die','Steal','Hand limit','Ties'];
+$('rquick').innerHTML=RQUICK.map(q=>`<button class="chip" data-rqk="${q}">${q}</button>`).join('');
+let rview='book';
+function renderRules(){
+  const q=$('rq').value.trim();const r=q?rsearch(q):null;
+  $('rseg').hidden=!!r;$('rquick').hidden=!!q;
+  if(!r){$('rout').innerHTML=rview==='book'?RB.map(x=>rbHTML(x,false)).join(''):FAQ.map(f=>faqHTML(f,false)).join('');return}
+  const bk=r.res.filter(x=>x.d.kind==='book'),fq=r.res.filter(x=>x.d.kind==='faq');let h='';
+  if(r.loose&&r.res.length)h+=`<p class="note" style="margin:0 2px 8px">No exact match for every word. Closest results:</p>`;
+  if(bk.length)h+=`<div class="rgroup">RULEBOOK</div>`+bk.map((x,i)=>rbHTML(RB[x.d.i],i<3,r.alts)).join('');
+  if(fq.length)h+=`<div class="rgroup">FAQ</div>`+fq.map((x,i)=>faqHTML(FAQ[x.d.i],i<4,r.alts)).join('');
+  if(r.cards.length)h+=`<div class="rgroup">CARDS THAT MENTION IT</div><div class="rcards">${r.cards.map(id=>`<button class="chip" data-rcard="${id}">${dot(C[id].color)}${esc(C[id].name)}</button>`).join('')}</div>`;
+  $('rout').innerHTML=h||`<div class="empty">Nothing found for "${esc(q)}". Try a simpler word like sovereign, banish or score.</div>`;
+}
+$('rq').addEventListener('input',renderRules);
+$('rquick').addEventListener('click',e=>{const b=e.target.closest('[data-rqk]');if(b){$('rq').value=b.dataset.rqk;renderRules()}});
+$('rseg').addEventListener('click',e=>{const b=e.target.closest('[data-rv]');if(!b)return;rview=b.dataset.rv;document.querySelectorAll('#rseg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.rv===rview));renderRules()});
+$('rout').addEventListener('click',e=>{const b=e.target.closest('[data-rcard]');if(!b)return;const c=C[b.dataset.rcard];ui.q=c.name;$('q').value=c.name;cardsDirty=true;show('cards')});
+renderRules();
+
+const TABS=['cards','hand','table','rules','settings'];
 const toast=m=>{const el=$('toast');el.textContent=m;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),1800)};
 const ACT={
   newgame:()=>{S.hand=[];S.board=[];S.table.sov=null;HOUSES.forEach(h=>Object.assign(S.table.p[h],{he:0,fl:0,inf:0,cards:5}));S.x=structuredClone(DEF.x);return 'New game ready'},
